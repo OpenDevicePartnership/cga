@@ -40,7 +40,10 @@ struct AnalysisNode<'a, 'tcx> {
     instance: Instance<'tcx>,
 
     /// The [Body] belonging to that [Instance].
-    body: &'tcx Body<'tcx>,
+    body: &'a Body<'tcx>,
+
+    /// Type environment for resolving anything within this [AnalysisNode].
+    ty_env: TypingEnv<'tcx>,
 
     /// A reference to the global [AnalysisState].
     state: &'a mut AnalysisState<'tcx>,
@@ -78,7 +81,8 @@ pub fn extract<'tcx>(tcx: TyCtxt<'tcx>, roots: Vec<MonoItem<'tcx>>) -> Callgraph
             _ => continue,
         };
         if state.callgraph.register_root(instance, state.tcx) {
-            state.analyse_instance(instance);
+            let ty_env = TypingEnv::codegen(state.tcx, instance.def_id()); // Only for root node use local typing env (which is fine as it is a concrete entrypoint).
+            state.analyse_instance(instance, ty_env);
         }
     }
 
@@ -104,7 +108,7 @@ impl<'a, 'tcx> mir::visit::Visitor<'tcx> for AnalysisNode<'a, 'tcx> {
             TerminatorKind::Drop { place, .. } => {
                 let ty = self.instance.instantiate_mir_and_normalize_erasing_regions(
                     tcx,
-                    TypingEnv::codegen(tcx, self.instance.def_id()),
+                    self.ty_env,
                     EarlyBinder::bind(tcx, place.ty(self.body, tcx)),
                 );
                 Some(Instance::resolve_drop_glue(tcx, ty.ty))
@@ -127,7 +131,7 @@ impl<'a, 'tcx> mir::visit::Visitor<'tcx> for AnalysisNode<'a, 'tcx> {
         {
             let arrow = Arrow::for_location(
                 ArrowTarget::FnPtrCast(instance),
-                self.body,
+                &self.body,
                 *self.body.source_info(location),
             );
             self.register_arrow(arrow);
@@ -165,9 +169,9 @@ impl<'a, 'tcx> AnalysisNode<'a, 'tcx> {
                 });
 
                 if let InstanceKind::Virtual(..) = callee_instance.def {
-                    self.state.analyse_virtual(*callee_instance, arrow.span);
+                    self.state.analyse_virtual(*callee_instance, self.ty_env, arrow.span);
                 } else {
-                    self.state.analyse_instance(*callee_instance);
+                    self.state.analyse_instance(*callee_instance, self.ty_env);
                 }
             }
             ArrowTarget::Entrypoint(..) => {
@@ -188,16 +192,11 @@ impl<'a, 'tcx> AnalysisNode<'a, 'tcx> {
         if let ty::FnDef(callee, args) = *operand.ty(self.body, self.state.tcx).kind()
             && let Some(args) = args.no_bound_vars()
         {
-            let ty_env = TypingEnv::codegen(self.state.tcx, self.instance.def_id());
             Some(Instance::expect_resolve(
                 self.state.tcx,
-                ty_env,
+                self.ty_env,
                 callee,
-                self.instance.instantiate_mir_and_normalize_erasing_regions(
-                    self.state.tcx,
-                    ty_env,
-                    EarlyBinder::bind(self.state.tcx, args),
-                ),
+                args,
                 span,
             ))
         } else {
@@ -212,7 +211,10 @@ impl<'tcx> AnalysisState<'tcx> {
     /// Visiting involves fetching the `body` associated with the instance,
     /// and checking if it requires special consideration as an async block.
     /// Finally a new [AnalysisNode] is created, and the [mir::visit::Visitor] is called using the preorder.
-    fn analyse_instance(&mut self, mut instance: Instance<'tcx>) {
+    ///
+    /// In order to instantiate the body of the instance, we need a valid [TypingEnv] (of the caller).
+    /// The resulting normalized MIR should not be different for different [TypingEnv]s, as long as they are valid.
+    fn analyse_instance(&mut self, mut instance: Instance<'tcx>, ty_env: TypingEnv<'tcx>) {
         if !self.callgraph.visit(instance) {
             return;
         }
@@ -236,25 +238,31 @@ impl<'tcx> AnalysisState<'tcx> {
         }
 
         let body = self.tcx.instance_mir(instance.def);
+        let body = instance.instantiate_mir_and_normalize_erasing_regions(
+            self.tcx,
+            ty_env,
+            EarlyBinder::bind(self.tcx, body.clone()),
+        );
 
         let mut this: AnalysisNode<'_, 'tcx> = AnalysisNode {
             instance,
-            body,
+            body: &body,
+            ty_env: TypingEnv::codegen(self.tcx, instance.def_id()),
             state: self,
         };
 
-        if let Some(CoroutineKind::Desugared(CoroutineDesugaring::Async, _)) = body.coroutine_kind() {
+        if let Some(CoroutineKind::Desugared(CoroutineDesugaring::Async, _)) = this.body.coroutine_kind() {
             // TODO this implementation block is fragile.
-            debug!("visiting (async coroutine) {instance:#?} {body:#?}");
+            debug!("visiting (async coroutine) {instance:#?} {:#?}", this.body);
 
             // Visit all BB's associated with Unresumed discriminators.
             // Do not visit "Returned" and "Panicked" discriminator bb's, instead emit a ArrowKind::AsyncPanic
             // BB0 is the switch statement
 
-            let switch_bb = &body[body.basic_blocks.start_node()];
+            let switch_bb = &this.body[this.body.basic_blocks.start_node()];
             let TerminatorKind::SwitchInt { targets, .. } = &switch_bb.terminator().kind else {
                 span_bug!(
-                    body.span,
+                    this.body.span,
                     "Expected async coroutine with a switch for the discriminator in the first basic block"
                 );
             };
@@ -265,14 +273,14 @@ impl<'tcx> AnalysisState<'tcx> {
 
                 match value {
                     RETURNED => {
-                        let data = &body[bb];
+                        let data = &this.body[bb];
                         let source_info = data.terminator().source_info;
 
-                        this.register_arrow(Arrow::for_location(ArrowTarget::AsyncPanic, body, source_info));
+                        this.register_arrow(Arrow::for_location(ArrowTarget::AsyncPanic, &this.body, source_info));
                     }
                     POISONED => {} // Ignore
                     _ => {
-                        for (bb, data) in mir::traversal::Preorder::new(body, bb) {
+                        for (bb, data) in mir::traversal::Preorder::new(&this.body, bb) {
                             this.visit_basic_block_data(bb, data);
                         }
                     }
@@ -283,7 +291,7 @@ impl<'tcx> AnalysisState<'tcx> {
         } else {
             // TODO instead of directly traversing the MIR, try to const_eval any calls to eliminate unreachable SwitchInt branches.
             debug!("visiting (normal preorder) {instance:#?}");
-            for (bb, data) in mir::traversal::preorder(body) {
+            for (bb, data) in mir::traversal::preorder(&this.body) {
                 this.visit_basic_block_data(bb, data);
             }
         }
@@ -291,7 +299,10 @@ impl<'tcx> AnalysisState<'tcx> {
 
     /// When a MIR Call (or call-like operation like casting as a fnptr) to a virtual fn is performed,
     /// visit all the [Instance]s that possibly implement that trait fn.
-    fn analyse_virtual(&mut self, instance: Instance<'tcx>, span: Span) {
+    ///
+    /// In order to instantiate the dyn objects and their MIR bodies, we need a valid [TypingEnv] (of the caller).
+    /// The resulting normalized MIR should not be different for different [TypingEnv]s, as long as they are valid.
+    fn analyse_virtual(&mut self, instance: Instance<'tcx>, ty_env: TypingEnv<'tcx>, span: Span) {
         let InstanceKind::Virtual(virtual_def_id, _) = instance.def else {
             span_bug!(span, "Visiting a non-virtual {instance:?}");
         };
@@ -300,7 +311,7 @@ impl<'tcx> AnalysisState<'tcx> {
             return;
         }
 
-        for method in dyn_object_call_to_impl_methods(virtual_def_id, instance.args, self.tcx) {
+        for method in dyn_object_call_to_impl_methods(virtual_def_id, ty_env, self.tcx) {
             // Add a 'fake' use to each of the VTable entries.
             self.callgraph.register_edge(
                 instance,
@@ -310,7 +321,7 @@ impl<'tcx> AnalysisState<'tcx> {
                     span,
                 },
             );
-            self.analyse_instance(method);
+            self.analyse_instance(method, ty_env);
         }
     }
 }

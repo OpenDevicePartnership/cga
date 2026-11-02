@@ -1,17 +1,14 @@
 use rustc_hir::def_id::DefId;
 use rustc_log::tracing::*;
-use rustc_middle::ty::{GenericArgs, GenericArgsRef, Instance, TyCtxt, TypingEnv};
+use rustc_middle::ty::{GenericArgs, Instance, TyCtxt, TypingEnv};
 use rustc_type_ir::TypeVisitableExt;
 
 pub(crate) fn dyn_object_call_to_impl_methods<'tcx>(
     virtual_def_id: DefId,
-    // Not necessary?
-    _args: GenericArgsRef<'tcx>,
+    ty_env: TypingEnv<'tcx>,
     tcx: TyCtxt<'tcx>,
 ) -> Vec<Instance<'tcx>> {
     let trait_def_id = tcx.parent(virtual_def_id);
-
-    let typing_env = TypingEnv::codegen(tcx, virtual_def_id);
 
     // When a dyn object vtable call is made, assume all impls of that trait are called.
     let trait_impls = tcx.trait_impls_of(trait_def_id);
@@ -21,7 +18,7 @@ pub(crate) fn dyn_object_call_to_impl_methods<'tcx>(
         .chain(trait_impls.non_blanket_impls().values().flatten())
         .filter_map(|impl_def_id| {
             let Ok(impl_trait) =
-                tcx.try_normalize_erasing_regions(typing_env, tcx.impl_trait_ref(*impl_def_id).instantiate_identity())
+                tcx.try_normalize_erasing_regions(ty_env, tcx.impl_trait_ref(*impl_def_id).instantiate_identity())
             else {
                 info!("Failed to normalize {impl_def_id:?}");
                 return None;
@@ -46,7 +43,7 @@ pub(crate) fn dyn_object_call_to_impl_methods<'tcx>(
                     .chain(GenericArgs::identity_for_item(tcx, virtual_def_id).iter().skip(1)),
             );
 
-            Instance::try_resolve(tcx, typing_env, virtual_def_id, trait_args).unwrap_or_default()
+            Instance::try_resolve(tcx, ty_env, virtual_def_id, trait_args).unwrap_or_default()
         })
         .collect()
 }

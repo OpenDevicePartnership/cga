@@ -1,0 +1,134 @@
+error: call to method `<T as std::convert::Into<U>>::into` which can panic
+ --> src/main.rs:2:18
+  |
+2 |     let schema = serde_json::json!({"type": "string"});
+  |                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ expanded from here
+  |
+  = note: this location is called in 962 different traces
+  = note: 14 different panics from this location
+  = note: backtrace (1 of 39442):
+          0: core::panicking::panic_nounwind_fmt (called)
+          1: std::vec::Vec::<T, A>::set_len::precondition_check (called)
+          2: std::vec::Vec::<u8>::set_len (called)
+          3: <u8 as std::slice::<impl [T]>::to_vec_in::ConvertVec>::to_vec::<std::alloc::Global> (called)
+          4: std::slice::<impl [u8]>::to_vec_in::<std::alloc::Global> (called)
+          5: std::slice::<impl [u8]>::to_vec (called)
+          6: std::slice::<impl std::borrow::ToOwned for [u8]>::to_owned (called)
+          7: std::str::<impl std::borrow::ToOwned for str>::to_owned (called)
+          8: <std::string::String as std::convert::From<&str>>::from (called)
+          9: <&str as std::convert::Into<std::string::String>>::into (called) <--
+          10: fail_json::main (entrypoint)
+  = note: `#[deny(cga::panics)]` on by default
+  = note: this error originates in the macro `$crate::json_internal` which comes from the expansion of the macro `serde_json::json` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error: call to function `jsonschema::validator_for` which can panic
+ --> src/main.rs:3:21
+  |
+3 |     let validator = jsonschema::validator_for(&schema).unwrap();
+  |                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  |
+  = note: 43 different panics from this location
+  = note: backtrace (1 of 832802927794471):
+          0: std::rt::panic_fmt (called)
+          1: <std::sync::Arc<dyn jsonschema::Retrieve> as std::ops::Drop>::drop (called)
+          2: drop of `std::sync::Arc<dyn jsonschema::Retrieve>` (called)
+          3: drop of `jsonschema::ValidationOptions<'_, std::sync::Arc<dyn jsonschema::Retrieve>>` (called)
+          4: jsonschema::Validator::new (called)
+          5: jsonschema::validator_for (called) <--
+          6: fail_json::main (entrypoint)
+
+error: call to function `serde_json::to_value` which can panic
+ --> src/main.rs:4:40
+  |
+4 |     println!("{}", validator.is_valid(&serde_json::json!("example")));
+  |                                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ expanded from here
+  |
+  = note: this location is called in 58 different traces
+  = note: 14 different panics from this location
+  = note: backtrace (1 of 2378):
+          0: core::panicking::panic_nounwind_fmt (called)
+          1: std::vec::Vec::<T, A>::set_len::precondition_check (called)
+          2: std::vec::Vec::<u8>::set_len (called)
+          3: <u8 as std::slice::<impl [T]>::to_vec_in::ConvertVec>::to_vec::<std::alloc::Global> (called)
+          4: std::slice::<impl [u8]>::to_vec_in::<std::alloc::Global> (called)
+          5: std::slice::<impl [u8]>::to_vec (called)
+          6: std::slice::<impl std::borrow::ToOwned for [u8]>::to_owned (called)
+          7: std::str::<impl std::borrow::ToOwned for str>::to_owned (called)
+          8: <serde_json::value::Serializer as serde_core::ser::Serializer>::serialize_str (called)
+          9: serde_core::ser::impls::<impl serde_core::ser::Serialize for str>::serialize::<serde_json::value::Serializer> (called)
+          10: serde_core::ser::impls::<impl serde_core::ser::Serialize for &str>::serialize::<serde_json::value::Serializer> (called)
+          11: serde_core::ser::impls::<impl serde_core::ser::Serialize for &&str>::serialize::<serde_json::value::Serializer> (called)
+          12: serde_json::to_value::<&&str> (called) <--
+          13: fail_json::main (entrypoint)
+  = note: this error originates in the macro `$crate::json_internal` which comes from the expansion of the macro `serde_json::json` (in Nightly builds, run with -Z macro-backtrace for more info)
+
+error: call to drop of `serde_json::Value` which can panic
+ --> src/main.rs:4:5
+  |
+4 |     println!("{}", validator.is_valid(&serde_json::json!("example")));
+  |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ expanded from here
+  |
+  = note: this location is called in 9202 different traces
+  = note: 16 different panics from this location
+  = note: backtrace (1 of 2263692):
+          0: core::panicking::panic_nounwind_fmt (called)
+          1: std::ptr::read::precondition_check (called)
+          2: std::ptr::read::<std::alloc::Global> (called)
+          3: std::mem::ManuallyDrop::<std::alloc::Global>::take (called)
+          4: <std::collections::BTreeMap<std::string::String, serde_json::Value> as std::ops::Drop>::drop (called)
+          5: drop of `std::collections::BTreeMap<std::string::String, serde_json::Value>` (called)
+          6: drop of `serde_json::Map<std::string::String, serde_json::Value>` (called)
+          7: drop of `serde_json::Value` (called) <--
+          8: fail_json::main (entrypoint)
+
+error: call to method `jsonschema::Validator::<F>::is_valid` which can panic
+ --> src/main.rs:4:20
+  |
+4 |     println!("{}", validator.is_valid(&serde_json::json!("example")));
+  |                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  |
+  = note: 14 different panics from this location
+  = note: backtrace (1 of 1269):
+          0: core::panicking::panic_nounwind_fmt (called)
+          1: core::num::<impl usize>::unchecked_sub::precondition_check (called)
+          2: core::num::<impl usize>::unchecked_sub (called)
+          3: <std::slice::Iter<'_, jsonschema::node::KeywordValidatorEntry<jsonschema::json::SerdeJson>> as std::iter::Iterator>::next (called)
+          4: <jsonschema::node::SchemaNode as jsonschema::validator::Validate>::is_valid (called)
+          5: jsonschema::Validator::is_valid (called) <--
+          6: fail_json::main (entrypoint)
+
+error: call to method `std::result::Result::<T, E>::unwrap` which can panic
+ --> src/main.rs:3:21
+  |
+3 |     let validator = jsonschema::validator_for(&schema).unwrap();
+  |                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  |
+  = note: 14 different panics from this location
+  = note: backtrace (1 of 1875774882):
+          0: std::rt::panic_fmt (called)
+          1: std::result::unwrap_failed::unwrap_failed_inner (called)
+          2: std::result::unwrap_failed::<jsonschema::ValidationError<'_>> (called)
+          3: std::result::Result::<jsonschema::Validator, jsonschema::ValidationError<'_>>::unwrap (called) <--
+          4: fail_json::main (entrypoint)
+
+error: call to drop of `serde_json::Value` which can panic
+ --> src/main.rs:5:1
+  |
+5 | }
+  | ^
+  |
+  = note: this location is called in 9202 different traces
+  = note: 7 different panics from this location
+  = note: backtrace (1 of 2263692):
+          0: core::panicking::panic_nounwind_fmt (called)
+          1: std::ptr::read::precondition_check (called)
+          2: std::ptr::read::<std::alloc::Global> (called)
+          3: std::mem::ManuallyDrop::<std::alloc::Global>::take (called)
+          4: <std::collections::BTreeMap<std::string::String, serde_json::Value> as std::ops::Drop>::drop (called)
+          5: drop of `std::collections::BTreeMap<std::string::String, serde_json::Value>` (called)
+          6: drop of `serde_json::Map<std::string::String, serde_json::Value>` (called)
+          7: drop of `serde_json::Value` (called) <--
+          8: fail_json::main (entrypoint)
+
+error: could not compile `fail-json` (bin "fail-json") due to 7 previous errors
+Error: 101

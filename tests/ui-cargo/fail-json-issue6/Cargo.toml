@@ -1,0 +1,18 @@
+[package]
+name = "fail-json"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+jsonschema = { version = "=0.58.6", default-features = false }
+serde_json = "1"
+
+[profile.cga]
+inherits = "release"
+opt-level = 2
+
+# The standard library's process implementation depends on the target OS.
+#@revisions: host_linux host_windows host_macos
+#@[host_linux]only-target: linux
+#@[host_windows]only-target: windows
+#@[host_macos]only-target: darwin
