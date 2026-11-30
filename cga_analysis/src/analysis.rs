@@ -172,11 +172,15 @@ impl<'a, 'tcx> AnalysisNode<'a, 'tcx> {
         }
     }
 
-    /// Assuming an [Operand] is a constant function item, resolve it into a monomorphized [Instance].
+    /// Assuming an [Operand] is a function item, resolve it into a monomorphized [Instance].
+    ///
+    /// The function item may be a constant, or a local holding one (e.g. without MIR optimizations).
     ///
     /// This is relevant in a Call terminator, or when casting a fn to a ptr.
     fn resolve_fn_operand_opt(&self, operand: &Operand<'tcx>, span: Span) -> Option<Instance<'tcx>> {
-        if let Some((callee, args)) = operand.const_fn_def() {
+        if let ty::FnDef(callee, args) = *operand.ty(self.body, self.state.tcx).kind()
+            && let Some(args) = args.no_bound_vars()
+        {
             let ty_env = TypingEnv::codegen(self.state.tcx, self.instance.def_id());
             Some(Instance::expect_resolve(
                 self.state.tcx,

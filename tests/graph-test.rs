@@ -28,7 +28,7 @@ impl Drop for TestDirectory {
     }
 }
 
-fn extract(fixture: &str) -> Callgraph {
+fn extract(fixture: &str, flags: &[&str]) -> Callgraph {
     let directory = TestDirectory::new();
     let source = Path::new(file!()).parent().unwrap().join("graph").join(fixture);
     let input = DriverInput {
@@ -44,6 +44,7 @@ fn extract(fixture: &str) -> Callgraph {
             "-Zalways-encode-mir",
             "-Zhint-mostly-unused",
         ])
+        .args(flags)
         .arg("--out-dir")
         .arg(&directory.0)
         .env("CGA_INPUT", serde_json::to_string(&input).unwrap())
@@ -69,7 +70,7 @@ fn node_name(graph: &Callgraph, id: NodeId) -> &str {
 
 #[test]
 fn empty_binary_has_no_startup_only_graph_components() {
-    let graph = extract("startup.rs");
+    let graph = extract("startup.rs", &[]);
     let roots: Vec<_> = graph.roots.iter().map(|&id| node_name(&graph, id)).collect();
     assert_eq!(roots, ["graph_case::main"]);
     assert_eq!(graph.nodes.len(), 1, "Unexpected startup-only nodes: {graph:#?}");
@@ -78,7 +79,7 @@ fn empty_binary_has_no_startup_only_graph_components() {
 
 #[test]
 fn intrinsics_skip_backend_bodies_and_keep_real_fallbacks() {
-    let graph = extract("intrinsics.rs");
+    let graph = extract("intrinsics.rs", &[]);
     // `black_box` must be overridden, and the LLVM backend replaces `sqrtf16`.
     for intrinsic in ["::intrinsics::black_box", "::intrinsics::sqrtf16"] {
         assert!(graph.nodes.iter().any(|node| node.name.contains(intrinsic)));
@@ -103,5 +104,29 @@ fn intrinsics_skip_backend_bodies_and_keep_real_fallbacks() {
                 })
         }),
         "Executed rotation fallback was lost: {graph:#?}"
+    );
+}
+
+#[test]
+fn fn_items_held_in_locals_are_followed() {
+    // Without MIR optimizations, function items stay in locals instead of becoming constants.
+    let graph = extract("fn_item_locals.rs", &["-Zmir-opt-level=0"]);
+    let main_edges: Vec<_> = graph
+        .edges
+        .iter()
+        .filter(|&(&from, _)| node_name(&graph, from) == "graph_case::main")
+        .flat_map(|(_, edges)| edges)
+        .collect();
+    assert!(
+        main_edges
+            .iter()
+            .any(|edge| matches!(edge.kind, EdgeKind::Called(to) if node_name(&graph, to) == "graph_case::called")),
+        "Call through a local was lost: {graph:#?}"
+    );
+    assert!(
+        main_edges
+            .iter()
+            .any(|edge| matches!(edge.kind, EdgeKind::FnPtrCast(to) if node_name(&graph, to) == "graph_case::cast")),
+        "Cast of a local to a function pointer was lost: {graph:#?}"
     );
 }
