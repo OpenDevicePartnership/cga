@@ -13,7 +13,7 @@ path = [
 ]
 precedence = "override"
 SPDX-FileCopyrightText = [
-    "The Rust Project Developers (see https://thanks.rust-lang.org)",
+    "The Rust Project Contributors",
     "Open Device Partnership and Contributors",
 ]
 SPDX-License-Identifier = "MIT OR Apache-2.0"
