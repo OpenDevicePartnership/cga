@@ -77,8 +77,9 @@ pub fn extract<'tcx>(tcx: TyCtxt<'tcx>, roots: Vec<MonoItem<'tcx>>) -> Callgraph
             MonoItem::Fn(instance) => instance,
             _ => continue,
         };
-        state.callgraph.register_root(instance, state.tcx);
-        state.analyse_instance(instance);
+        if state.callgraph.register_root(instance, state.tcx) {
+            state.analyse_instance(instance);
+        }
     }
 
     state.callgraph
