@@ -84,6 +84,15 @@ pub struct Callgraph {
 }
 
 impl EdgeKind {
+    pub fn opt_node_id(&self) -> Option<NodeId> {
+        match self {
+            EdgeKind::Called(node_id) | EdgeKind::VTableCalled(node_id) | EdgeKind::FnPtrCast(node_id) => {
+                Some(*node_id)
+            }
+            _ => None,
+        }
+    }
+
     pub fn map(&self, mut f: impl FnMut(&NodeId) -> NodeId) -> EdgeKind {
         match self {
             EdgeKind::Called(node_id) => EdgeKind::Called(f(node_id)),

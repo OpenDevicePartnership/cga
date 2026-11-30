@@ -130,3 +130,19 @@ fn fn_items_held_in_locals_are_followed() {
         "Cast of a local to a function pointer was lost: {graph:#?}"
     );
 }
+
+#[test]
+fn no_empty_drop_glue() {
+    // No empty drop glue shims should end up in the callgraph.
+    let graph = extract("drop_glue.rs", &[]);
+
+    assert!(
+        !graph
+            .edges
+            .iter()
+            .flat_map(|(_, edges)| edges)
+            .filter_map(|edge| edge.kind.opt_node_id())
+            .any(|to| node_name(&graph, to).contains("- shim(None)")),
+        "Callgraph still contains empty shims: {graph:#?}"
+    );
+}

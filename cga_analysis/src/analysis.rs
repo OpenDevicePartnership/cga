@@ -5,7 +5,7 @@ use rustc_middle::mir::Operand;
 use rustc_middle::mir::{self, Body, CastKind, Location, Rvalue, Terminator, TerminatorKind, visit::Visitor as _};
 use rustc_middle::mono::MonoItem;
 use rustc_middle::ty::adjustment::PointerCoercion;
-use rustc_middle::ty::{self, EarlyBinder, Instance, InstanceKind, TyCtxt, TypingEnv};
+use rustc_middle::ty::{self, EarlyBinder, Instance, InstanceKind, ShimKind, TyCtxt, TypingEnv};
 use rustc_span::{Span, span_bug};
 use rustc_type_ir::CoroutineArgs;
 
@@ -143,6 +143,13 @@ impl<'a, 'tcx> AnalysisNode<'a, 'tcx> {
     ///
     /// Will recurse the analysis if the [`Arrow`] is a call-like operation.
     fn register_arrow(&mut self, arrow: Arrow<'tcx>) {
+        // Do not register empty Drop shims (emitted by dyn calls, Call, TailCall and Drop).
+        if let Some(instance) = arrow.opt_instance()
+            && let InstanceKind::Shim(ShimKind::DropGlue(_, None)) = instance.def
+        {
+            return;
+        }
+
         self.state.callgraph.register_edge(self.instance, arrow);
 
         match arrow.target {
