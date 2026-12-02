@@ -16,8 +16,8 @@ error: call to associated function `std::process::Command::new` which can panic
           7: drop of `std::vec::Vec<std::sys::args::windows::Arg>` (called)
           8: std::sys::process::windows::Command::new (called)
           9: std::process::Command::new::<&str> (called) <--
-          10: fail_blacklist::test (called)
-          11: fail_blacklist::main (entrypoint)
+          10: fail_denylist::test (called)
+          11: fail_denylist::main (entrypoint)
   = note: `#[deny(cga::panics)]` on by default
 
 error: call to drop of `std::process::Command` which can panic
@@ -37,27 +37,27 @@ error: call to drop of `std::process::Command` which can panic
           6: drop of `std::sys::process::env::CommandEnv` (called)
           7: drop of `std::sys::process::windows::Command` (called)
           8: drop of `std::process::Command` (called) <--
-          9: fail_blacklist::test (called)
-          10: fail_blacklist::main (entrypoint)
+          9: fail_denylist::test (called)
+          10: fail_denylist::main (entrypoint)
 
-error: call to associated function `std::process::Command::new` which is blacklisted
+error: call to associated function `std::process::Command::new` which is denylisted
  --> src/main.rs:7:13
   |
 7 |     let _ = std::process::Command::new("evil");
   |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
   |
-  = note: 4 different blacklisted functions from this location
+  = note: 4 different denylisted functions from this location
   = note: backtrace:
           0: std::process::Command::new::<&str> (called) <--
-          1: fail_blacklist::test (called)
-          2: fail_blacklist::main (entrypoint)
+          1: fail_denylist::test (called)
+          2: fail_denylist::main (entrypoint)
 note: the lint level is defined here
  --> src/main.rs:3:11
   |
-3 | #![forbid(cga::blacklisted)]
-  |           ^^^^^^^^^^^^^^^^
+3 | #![forbid(cga::denylisted)]
+  |           ^^^^^^^^^^^^^^^
 
-error: call to drop of `std::process::Command` which can call blacklisted functions
+error: call to drop of `std::process::Command` which can call denylisted functions
  --> src/main.rs:7:47
   |
 7 |     let _ = std::process::Command::new("evil");
@@ -72,8 +72,8 @@ error: call to drop of `std::process::Command` which can call blacklisted functi
           5: drop of `std::option::Option<std::sys::process::windows::Stdio>` (called)
           6: drop of `std::sys::process::windows::Command` (called)
           7: drop of `std::process::Command` (called) <--
-          8: fail_blacklist::test (called)
-          9: fail_blacklist::main (entrypoint)
+          8: fail_denylist::test (called)
+          9: fail_denylist::main (entrypoint)
 
-error: could not compile `fail-blacklist` (bin "fail-blacklist") due to 4 previous errors
+error: could not compile `fail-denylist` (bin "fail-denylist") due to 4 previous errors
 Error: 101

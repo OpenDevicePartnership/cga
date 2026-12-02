@@ -1,4 +1,4 @@
-whitelist = []
+allowlist = []
 
 [options]
 allow_async_panic = true

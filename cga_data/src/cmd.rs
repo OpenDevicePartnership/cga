@@ -20,14 +20,14 @@ pub struct LintConfig {
     #[serde(default)]
     pub options: LintOptions,
 
-    /// If any element in the trace is from this whitelist, it will not emit a lint.
-    #[serde(default)]
-    pub whitelist: Vec<LintRule>,
+    /// If any element in the trace is from this allowlist, it will not emit a lint.
+    #[serde(default, alias = "whitelist")]
+    pub allowlist: Vec<LintRule>,
 
-    // If the leaf element is from this blacklist, and the whitelist does not apply to the trace,
-    // a `cga::blacklisted` lint will be emitted.
-    #[serde(default)]
-    pub blacklist: Vec<LintRule>,
+    // If the leaf element is from this denylist, and the allowlist does not apply to the trace,
+    // a `cga::denylisted` lint will be emitted.
+    #[serde(default, alias = "blacklist")]
+    pub denylist: Vec<LintRule>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
