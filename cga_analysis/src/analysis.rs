@@ -209,7 +209,7 @@ impl<'tcx> AnalysisState<'tcx> {
                     .tcx
                     .sess
                     .replaced_rustc_intrinsics
-                    .contains(intrinsic_symbol(&intrinsic.name))
+                    .contains(crate::intrinsic_symbol(&intrinsic.name))
             {
                 return;
             }
@@ -309,12 +309,5 @@ impl<'tcx> AnalysisState<'tcx> {
             );
             self.analyse_instance(method);
         }
-    }
-}
-
-fn intrinsic_symbol(intrinsic: &Intrinsic) -> &Symbol {
-    match intrinsic {
-        Intrinsic::Rustc(symbol) => symbol,
-        Intrinsic::Backend { llvm } => llvm,
     }
 }

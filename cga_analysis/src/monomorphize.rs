@@ -405,7 +405,8 @@ fn visit_instance_use<'tcx>(
         return;
     }
     if let Some(intrinsic) = tcx.intrinsic(instance.def_id()) {
-        if let Some(_requirement) = ValidityRequirement::from_intrinsic(intrinsic.name) {
+        let symbol = crate::intrinsic_symbol(&intrinsic.name);
+        if let Some(_requirement) = ValidityRequirement::from_rustc_intrinsic(*symbol) {
             // The intrinsics assert_inhabited, assert_zero_valid, and assert_mem_uninitialized_valid will
             // be lowered in codegen to nothing or a call to panic_nounwind. So if we encounter any
             // of those intrinsics, we need to include a mono item for panic_nounwind, else we may try to
@@ -415,7 +416,7 @@ fn visit_instance_use<'tcx>(
             if tcx.should_codegen_locally(panic_instance) {
                 output.push(create_fn_mono_item(tcx, panic_instance, source));
             }
-        } else if !intrinsic.must_be_overridden && !tcx.sess.replaced_intrinsics.contains(&intrinsic.name) {
+        } else if !intrinsic.must_be_overridden && !tcx.sess.replaced_rustc_intrinsics.contains(symbol) {
             // Codegen the fallback body of intrinsics with fallback bodies.
             // We have to skip this otherwise as there's no body to codegen.
             // We also skip intrinsics the backend handles, to reduce monomorphizations.
