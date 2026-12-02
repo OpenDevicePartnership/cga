@@ -46,7 +46,7 @@ declare_tool_lint! {
     pub cga::PANICS,
     Deny,
     "a function (indirectly) panics",
-    report_in_external_macro: true
+    @report_in_external_macro = true
 }
 
 declare_tool_lint! {
@@ -54,7 +54,7 @@ declare_tool_lint! {
     pub cga::DENYLISTED,
     Deny,
     "a function (indirectly) is denylisted",
-    report_in_external_macro: true
+    @report_in_external_macro = true
 }
 
 use crate::callgraph::Callgraph;
