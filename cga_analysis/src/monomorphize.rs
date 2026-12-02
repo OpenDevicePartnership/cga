@@ -450,7 +450,7 @@ fn visit_instance_use<'tcx>(
             | ty::ShimKind::ConstructCoroutineInClosure { .. }
             | ty::ShimKind::FnPtr(..)
             | ty::ShimKind::Clone(..)
-            | ty::ShimKind::FnPtrAsPtr(..)
+            | ty::ShimKind::FnAddrAsPtr(..)
             | ty::ShimKind::FnPtrFromPtr(..),
         )
         | ty::InstanceKind::Item(..) => {
