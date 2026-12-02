@@ -37,9 +37,9 @@ use rustc_hir::{HirId, def_id::DefId};
 use rustc_lint_defs::declare_tool_lint;
 use rustc_middle::{
     mir::{Body, SourceInfo},
-    ty::{Instance, TypingEnv, print::with_resolve_crate_name},
+    ty::{Instance, Intrinsic, TypingEnv, print::with_resolve_crate_name},
 };
-use rustc_span::Span;
+use rustc_span::{Span, Symbol};
 
 declare_tool_lint! {
     /// The `cga::panics` lint detects code that calls panicking functions.
@@ -156,4 +156,11 @@ pub(crate) fn simplified_path(instance: &Instance<'_>) -> String {
 
 pub(crate) fn ty_env<'a>() -> TypingEnv<'a> {
     TypingEnv::fully_monomorphized()
+}
+
+pub(crate) fn intrinsic_symbol(intrinsic: &Intrinsic) -> &Symbol {
+    match intrinsic {
+        Intrinsic::Rustc(symbol) => symbol,
+        Intrinsic::Backend { llvm } => llvm,
+    }
 }
