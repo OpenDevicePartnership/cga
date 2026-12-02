@@ -9,7 +9,7 @@
 //!
 //! `NoConstOrStatic` has been added, as well as an extra check for the existence of the `no_mangle` and `export_name` attributes.
 
-use rustc_attr_ir::{HasAttrs, InlineAttr, lang_items::LangItem};
+use rustc_attr_ir::{InlineAttr, find_attr, lang_items::LangItem};
 use rustc_data_structures::fx::FxIndexMap;
 use rustc_hir::{
     ImplItemId, ItemId,
@@ -304,15 +304,10 @@ impl<'v> RootCollector<'_, 'v> {
             return false;
         }
 
-        let has_export_link_name = HasAttrs::get_attrs(def_id, &self.tcx).iter().any(|attr| {
-            matches!(
-                attr,
-                rustc_attr_ir::Attribute::Parsed(rustc_attr_ir::AttributeKind::ExportName { .. })
-            )
-        });
-        let no_mangle = attrs.flags.contains(CodegenFnAttrFlags::NO_MANGLE);
+        let has_export_link_name = find_attr!(self.tcx, def_id, rustc_attr_ir::AttributeKind::ExportName { .. });
+        let has_no_mangle = find_attr!(self.tcx, def_id, rustc_attr_ir::AttributeKind::NoMangle { .. });
 
-        has_export_link_name || no_mangle
+        has_export_link_name || has_no_mangle
     }
 
     /// If `def_id` represents a root, pushes it onto the list of
