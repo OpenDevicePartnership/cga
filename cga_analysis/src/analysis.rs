@@ -5,8 +5,8 @@ use rustc_middle::mir::Operand;
 use rustc_middle::mir::{self, Body, CastKind, Location, Rvalue, Terminator, TerminatorKind, visit::Visitor as _};
 use rustc_middle::mono::MonoItem;
 use rustc_middle::ty::adjustment::PointerCoercion;
-use rustc_middle::ty::{self, EarlyBinder, Instance, InstanceKind, ShimKind, TyCtxt};
-use rustc_span::{Span, span_bug};
+use rustc_middle::ty::{self, EarlyBinder, Instance, InstanceKind, Intrinsic, ShimKind, TyCtxt};
+use rustc_span::{Span, Symbol, span_bug};
 use rustc_type_ir::CoroutineArgs;
 
 use crate::dyn_object::dyn_object_call_to_impl_methods;
@@ -204,7 +204,13 @@ impl<'tcx> AnalysisState<'tcx> {
 
         if let Some(intrinsic) = self.tcx.intrinsic(owner) {
             // If the intrinsic will be overwritten in codegen, we should not explore the shim MIR further.
-            if intrinsic.must_be_overridden || self.tcx.sess.replaced_intrinsics.contains(&intrinsic.name) {
+            if intrinsic.must_be_overridden
+                || self
+                    .tcx
+                    .sess
+                    .replaced_rustc_intrinsics
+                    .contains(intrinsic_symbol(&intrinsic.name))
+            {
                 return;
             }
             // Switch the Instance from InstanceKind::Intrinsic to InstanceKind::Item.
@@ -243,7 +249,7 @@ impl<'tcx> AnalysisState<'tcx> {
             // BB0 is the switch statement
 
             let switch_bb = &this.body[this.body.basic_blocks.start_node()];
-            let TerminatorKind::SwitchInt { targets, .. } = &switch_bb.terminator().kind else {
+            let TerminatorKind::SwitchInt { targets, .. } = &switch_bb.terminator.kind else {
                 span_bug!(
                     this.body.span,
                     "Expected async coroutine with a switch for the discriminator in the first basic block"
@@ -257,7 +263,7 @@ impl<'tcx> AnalysisState<'tcx> {
                 match value {
                     RETURNED => {
                         let data = &this.body[bb];
-                        let source_info = data.terminator().source_info;
+                        let source_info = data.terminator.source_info;
 
                         this.register_arrow(Arrow::for_location(ArrowTarget::AsyncPanic, &this.body, source_info));
                     }
@@ -303,5 +309,12 @@ impl<'tcx> AnalysisState<'tcx> {
             );
             self.analyse_instance(method);
         }
+    }
+}
+
+fn intrinsic_symbol(intrinsic: &Intrinsic) -> &Symbol {
+    match intrinsic {
+        Intrinsic::Rustc(symbol) => symbol,
+        Intrinsic::Backend { llvm } => llvm,
     }
 }
