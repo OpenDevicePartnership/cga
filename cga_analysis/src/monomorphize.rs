@@ -310,9 +310,10 @@ impl<'v> RootCollector<'_, 'v> {
                 rustc_attr_ir::Attribute::Parsed(rustc_attr_ir::AttributeKind::ExportName { .. })
             )
         });
-        let no_mangle = attrs.flags.contains(CodegenFnAttrFlags::NO_MANGLE);
 
-        has_export_link_name || no_mangle
+        let has_symbol_name = attrs.symbol_name.is_some();
+
+        has_export_link_name || has_symbol_name
     }
 
     /// If `def_id` represents a root, pushes it onto the list of
