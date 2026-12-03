@@ -105,14 +105,7 @@ impl<'a, 'tcx> mir::visit::Visitor<'tcx> for AnalysisNode<'a, 'tcx> {
             TerminatorKind::Call { func, .. } | TerminatorKind::TailCall { func, .. } => {
                 self.resolve_fn_operand_opt(func, span)
             }
-            TerminatorKind::Drop { place, .. } => {
-                let ty = self.instance.instantiate_mir_and_normalize_erasing_regions(
-                    tcx,
-                    self.ty_env,
-                    EarlyBinder::bind(tcx, place.ty(self.body, tcx)),
-                );
-                Some(Instance::resolve_drop_glue(tcx, ty.ty))
-            }
+            TerminatorKind::Drop { place, .. } => Some(Instance::resolve_drop_glue(tcx, place.ty(self.body, tcx).ty)),
             _ => None,
         } {
             self.register_arrow(Arrow::for_location(ArrowTarget::Called(instance), self.body, source));
