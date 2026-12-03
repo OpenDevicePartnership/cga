@@ -50,10 +50,10 @@ declare_tool_lint! {
 }
 
 declare_tool_lint! {
-    /// The `cga::blacklisted` lint detects code that was blacklisted.
-    pub cga::BLACKLISTED,
+    /// The `cga::denylisted` lint detects code that was denylisted.
+    pub cga::DENYLISTED,
     Deny,
-    "a function (indirectly) is blacklisted",
+    "a function (indirectly) is denylisted",
     report_in_external_macro: true
 }
 

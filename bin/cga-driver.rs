@@ -21,7 +21,7 @@ use rustc_session::EarlyDiagCtxt;
 use rustc_session::config::ErrorOutputType;
 use rustc_span::Symbol;
 
-use cga_analysis::{BLACKLISTED, PANICS};
+use cga_analysis::{DENYLISTED, PANICS};
 
 struct Cga;
 
@@ -80,7 +80,7 @@ impl Callbacks for Cga {
         }));
 
         config.register_lints = Some(Box::new(|_sess, store: &mut LintStore| {
-            store.register_lints(&[PANICS, BLACKLISTED]);
+            store.register_lints(&[PANICS, DENYLISTED]);
         }));
 
         config.override_queries = Some(|_session, queries| queries.queries.collect_and_partition_mono_items = cga_pass);

@@ -11,7 +11,7 @@ use rustc_middle::ty::TyCtxt;
 use rustc_span::{Span, SyntaxContext};
 
 use crate::{
-    Arrow, ArrowTarget, BLACKLISTED, Callgraph, PANICS,
+    Arrow, ArrowTarget, Callgraph, DENYLISTED, PANICS,
     callgraph::bigraph::{BiCallgraph, Edge, Node},
     canonical_path,
     diagnostics::rules::LintRuleSet,
@@ -26,21 +26,21 @@ struct BoundaryLeaf<'a, 'tcx> {
 
 pub fn emit_lints<'tcx>(mut callgraph: Callgraph<'tcx>, config: &LintConfig, tcx: TyCtxt<'tcx>) {
     // TODO better error handling
-    let whitelist = LintRuleSet::new(&config.whitelist).unwrap();
-    let blacklist = LintRuleSet::new(&config.blacklist).unwrap();
+    let allowlist = LintRuleSet::new(&config.allowlist).unwrap();
+    let denylist = LintRuleSet::new(&config.denylist).unwrap();
 
-    // Cut away all edges in the callgraph that are whitelisted.
+    // Cut away all edges in the callgraph that are allowlisted.
     callgraph.cut_edges(|arrow| {
         (config.options.allow_async_panic && matches!(arrow.target, ArrowTarget::AsyncPanic))
             || (config.options.allow_assert && matches!(arrow.target, ArrowTarget::BuiltinMirAssert))
-            || whitelist.arrow_applies(arrow, tcx)
+            || allowlist.arrow_applies(arrow, tcx)
     });
 
     let bigraph = BiCallgraph::from(&callgraph);
 
     // Compute all boundaries and leafs, and group them per span so that we have one lint per location.
     let mut panic_boundaries: IndexMap<Span, IndexSet<BoundaryLeaf<'_, 'tcx>>> = IndexMap::default();
-    let mut blacklist_boundaries: IndexMap<Span, IndexSet<BoundaryLeaf<'_, 'tcx>>> = IndexMap::default();
+    let mut denylist_boundaries: IndexMap<Span, IndexSet<BoundaryLeaf<'_, 'tcx>>> = IndexMap::default();
 
     for Edge { arrow: leaf, .. } in bigraph.edges() {
         if leaf.panic_status(tcx).any() {
@@ -54,10 +54,10 @@ pub fn emit_lints<'tcx>(mut callgraph: Callgraph<'tcx>, config: &LintConfig, tcx
             });
         }
 
-        if blacklist.arrow_applies(leaf, tcx) {
+        if denylist.arrow_applies(leaf, tcx) {
             bigraph.find_boundaries(leaf, |boundary| {
                 let root_span = rustc_span::hygiene::walk_chain(boundary.span, SyntaxContext::root());
-                blacklist_boundaries
+                denylist_boundaries
                     .entry(root_span)
                     .or_default()
                     .insert(BoundaryLeaf { boundary, leaf });
@@ -66,7 +66,7 @@ pub fn emit_lints<'tcx>(mut callgraph: Callgraph<'tcx>, config: &LintConfig, tcx
     }
 
     process_boundaries::<Panics>(&bigraph, panic_boundaries, tcx);
-    process_boundaries::<Blacklisted>(&bigraph, blacklist_boundaries, tcx);
+    process_boundaries::<Denylisted>(&bigraph, denylist_boundaries, tcx);
 }
 
 trait LintEngine {
@@ -86,7 +86,7 @@ trait LintEngine {
 }
 
 struct Panics;
-struct Blacklisted;
+struct Denylisted;
 
 impl LintEngine for Panics {
     const LINT: &'static Lint = PANICS;
@@ -119,11 +119,11 @@ impl LintEngine for Panics {
     }
 }
 
-impl LintEngine for Blacklisted {
-    const LINT: &'static Lint = BLACKLISTED;
-    const INDIRECT_ISSUE: &'static str = "can call blacklisted functions";
-    const DIRECT_ISSUE: &'static str = "is blacklisted";
-    const PLURAL_NOUN: &'static str = "blacklisted functions";
+impl LintEngine for Denylisted {
+    const LINT: &'static Lint = DENYLISTED;
+    const INDIRECT_ISSUE: &'static str = "can call denylisted functions";
+    const DIRECT_ISSUE: &'static str = "is denylisted";
+    const PLURAL_NOUN: &'static str = "denylisted functions";
 
     fn is_direct(data: &LintData<'_, '_>, _tcx: TyCtxt<'_>) -> bool {
         // Note(unwrap): trace will have at least one element.
