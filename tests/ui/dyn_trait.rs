@@ -25,6 +25,33 @@ impl Test for StrictSub {
 
 impl Test for DefaultImpl {}
 
+mod pr14 {
+    //! Test for resolving trait bounds on dyn traits.
+    //!
+    //! This would fail when only resolving using just identity parameters.
+
+    trait Bound {}
+    impl Bound for u8 {}
+
+    trait Validate<T> {
+        fn validate(&self);
+    }
+
+    struct S;
+    impl<T: Bound> Validate<T> for S {
+        fn validate(&self) {
+            panic!("Should trigger");
+            //~^ panics
+        }
+    }
+
+    pub fn test() {
+        let s = S;
+        let s: &dyn Validate<u8> = &s;
+        s.validate();
+    }
+}
+
 fn main() {
     // Even though only StrictAdd is instantiated here,
     // the dyn object cast makes it unclear which is being called.
@@ -34,4 +61,6 @@ fn main() {
 
     let r: &dyn Test = &x;
     r.test();
+
+    pr14::test();
 }
