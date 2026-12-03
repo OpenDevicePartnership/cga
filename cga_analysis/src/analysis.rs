@@ -153,18 +153,13 @@ impl<'a, 'tcx> AnalysisNode<'a, 'tcx> {
             // Dead ends with no further arrows.
             ArrowTarget::BuiltinMirAssert | ArrowTarget::AsyncPanic => (),
             // In any other case we should have fully monomorphized the function.
-            ArrowTarget::Called(_) | ArrowTarget::VTableCalled(_) | ArrowTarget::FnPtrCast(_) => {
-                let callee_instance = arrow.opt_instance().unwrap_or_else(|| {
-                    span_bug!(
-                        arrow.span,
-                        "called expect_instance on an arrow that does not have an instance"
-                    )
-                });
-
+            ArrowTarget::Called(callee_instance)
+            | ArrowTarget::VTableCalled(callee_instance)
+            | ArrowTarget::FnPtrCast(callee_instance) => {
                 if let InstanceKind::Virtual(..) = callee_instance.def {
-                    self.state.analyse_virtual(*callee_instance, self.ty_env, arrow.span);
+                    self.state.analyse_virtual(callee_instance, self.ty_env, arrow.span);
                 } else {
-                    self.state.analyse_instance(*callee_instance, self.ty_env);
+                    self.state.analyse_instance(callee_instance, self.ty_env);
                 }
             }
             ArrowTarget::Entrypoint(..) => {
