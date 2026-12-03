@@ -3,5 +3,5 @@
 version = 4
 
 [[package]]
-name = "fail-blacklist"
+name = "fail-denylist"
 version = "0.1.0"

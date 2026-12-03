@@ -1,6 +1,6 @@
 #![feature(register_tool)]
 #![register_tool(cga)]
-#![forbid(cga::blacklisted)]
+#![forbid(cga::denylisted)]
 #![allow(unused)]
 
 fn test() {

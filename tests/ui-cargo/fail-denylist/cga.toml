@@ -1,4 +1,4 @@
-blacklist = [
+denylist = [
     { path = "^std::process::" },
     { path = "^std::fs::" },
     { path = "^std::sys::" }

@@ -6,7 +6,7 @@ Only works on crates with 'entrypoints', so binary crates with a `fn main` and l
 
 As a rustc-driver, it uses a specific nightly version to be built, installed and run. Your project does not gain the dependency on nightly though, unless you wish to finely grained configure (i.e. silence) diagnostic lint warnings emitted by this tool. In that case it requires nightly rust to register as a rustc tool (but you can conditionally enable this with `cfg_attr`).
 
-This tool also supports a separate configuration file in which specific functions/paths/modules/crates can be whitelisted or blacklisted. This feature does not require nightly for your project.
+This tool also supports a separate configuration file in which specific functions/paths/modules/crates can be allowlisted or denylisted. This feature does not require nightly for your project.
 
 ⚠️ **Warning**: CGA is inherently a bit fragile as it is not maintained in lockstep with rustc (like clippy is for example), and it is not exhaustively tested on various crates (like rustc and clippy are). Please create an issue if your project can not be analysed using this tool, or if the callgraph exported is incorrect.
 
@@ -54,15 +54,15 @@ LL |         let _ = 2u64.strict_add(500);
            5: dyn_trait::main (entrypoint)
 ```
 
-### Blacklist
+### Denylist
 ```
-error: call to drop of `std::process::Command` which can call blacklisted functions
+error: call to drop of `std::process::Command` which can call denylisted functions
  --> src/main.rs:7:47
   |
 7 |     let _ = std::process::Command::new("evil");
   |                                               ^
   |
-  = note: 105 different blacklisted functions from this location
+  = note: 105 different denylisted functions from this location
   = note: backtrace (1 of 42169425):
           0: std::sys::fs::unix::debug_assert_fd_is_open (called)
           1: <std::os::fd::OwnedFd as std::ops::Drop>::drop (called)
@@ -72,8 +72,8 @@ error: call to drop of `std::process::Command` which can call blacklisted functi
           5: drop of `std::option::Option<std::sys::process::unix::common::Stdio>` (called)
           6: drop of `std::sys::process::unix::common::Command` (called)
           7: drop of `std::process::Command` (called) <--
-          8: fail_blacklist::test (called)
-          9: fail_blacklist::main (entrypoint)
+          8: fail_denylist::test (called)
+          9: fail_denylist::main (entrypoint)
 ```
 
 ## How to use
@@ -117,13 +117,13 @@ cargo cga check --config-path ./cga.toml --allow-assert --allow-async-panic
 
 With the following example configuration file:
 ```toml
-whitelist = [
+allowlist = [
     { crate = "core" },
     { canonical = "^std::ptr::drop_glue::<totallysafe" },
     { path = "^totallysafe::Generic::test$" },
 ]
 
-blacklist = [
+denylist = [
     { path = "^std::process::" },
 ]
 
