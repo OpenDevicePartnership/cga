@@ -219,11 +219,14 @@ impl<'tcx> AnalysisState<'tcx> {
         }
 
         let body = self.tcx.instance_mir(instance.def);
-        let body = instance.instantiate_mir_and_normalize_erasing_regions(
+        let Ok(body) = instance.try_instantiate_mir_and_normalize_erasing_regions(
             self.tcx,
             crate::ty_env(),
             EarlyBinder::bind(self.tcx, body.clone()),
-        );
+        ) else {
+            warn!("Failed to normalize MIR body of {instance:?}, skipping");
+            return;
+        };
 
         let mut this: AnalysisNode<'_, 'tcx> = AnalysisNode {
             instance,
