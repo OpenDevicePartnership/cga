@@ -46,7 +46,7 @@ pub(crate) fn dyn_object_call_to_impl_methods<'tcx>(
                 tcx.mk_args_from_iter(std::iter::once(self_ty.into()).chain(virtual_instance.args.iter().skip(1)));
 
             // Filter out impls that definitely do not implement our concrete trait type (given our concrete instance arguments).
-            if !trait_ref_applies(TraitRef::new(tcx, trait_def_id, trait_args), ty_env, tcx).optimistic() {
+            if !trait_ref_applies(TraitRef::from_assoc(tcx, trait_def_id, trait_args), ty_env, tcx).optimistic() {
                 return None;
             }
 
