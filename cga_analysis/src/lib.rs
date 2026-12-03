@@ -37,7 +37,7 @@ use rustc_hir::{HirId, def_id::DefId};
 use rustc_lint_defs::declare_tool_lint;
 use rustc_middle::{
     mir::{Body, SourceInfo},
-    ty::{Instance, print::with_resolve_crate_name},
+    ty::{Instance, TypingEnv, print::with_resolve_crate_name},
 };
 use rustc_span::Span;
 
@@ -152,4 +152,8 @@ pub(crate) fn canonical_path(instance: &Instance<'_>) -> String {
 
 pub(crate) fn simplified_path(instance: &Instance<'_>) -> String {
     with_resolve_crate_name!(rustc_middle::ty::tls::with(|tcx| tcx.def_path_str(instance.def_id())))
+}
+
+pub(crate) fn ty_env<'a>() -> TypingEnv<'a> {
+    TypingEnv::fully_monomorphized()
 }

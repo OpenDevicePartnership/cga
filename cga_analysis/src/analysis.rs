@@ -5,7 +5,7 @@ use rustc_middle::mir::Operand;
 use rustc_middle::mir::{self, Body, CastKind, Location, Rvalue, Terminator, TerminatorKind, visit::Visitor as _};
 use rustc_middle::mono::MonoItem;
 use rustc_middle::ty::adjustment::PointerCoercion;
-use rustc_middle::ty::{self, EarlyBinder, Instance, InstanceKind, ShimKind, TyCtxt, TypingEnv};
+use rustc_middle::ty::{self, EarlyBinder, Instance, InstanceKind, ShimKind, TyCtxt};
 use rustc_span::{Span, span_bug};
 use rustc_type_ir::CoroutineArgs;
 
@@ -41,9 +41,6 @@ struct AnalysisNode<'a, 'tcx> {
 
     /// The [Body] belonging to that [Instance].
     body: &'a Body<'tcx>,
-
-    /// Type environment for resolving anything within this [AnalysisNode].
-    ty_env: TypingEnv<'tcx>,
 
     /// A reference to the global [AnalysisState].
     state: &'a mut AnalysisState<'tcx>,
@@ -81,8 +78,7 @@ pub fn extract<'tcx>(tcx: TyCtxt<'tcx>, roots: Vec<MonoItem<'tcx>>) -> Callgraph
             _ => continue,
         };
         if state.callgraph.register_root(instance, state.tcx) {
-            let ty_env = TypingEnv::codegen(state.tcx, instance.def_id()); // Only for root node use local typing env (which is fine as it is a concrete entrypoint).
-            state.analyse_instance(instance, ty_env);
+            state.analyse_instance(instance);
         }
     }
 
@@ -157,9 +153,9 @@ impl<'a, 'tcx> AnalysisNode<'a, 'tcx> {
             | ArrowTarget::VTableCalled(callee_instance)
             | ArrowTarget::FnPtrCast(callee_instance) => {
                 if let InstanceKind::Virtual(..) = callee_instance.def {
-                    self.state.analyse_virtual(callee_instance, self.ty_env, arrow.span);
+                    self.state.analyse_virtual(callee_instance, arrow.span);
                 } else {
-                    self.state.analyse_instance(callee_instance, self.ty_env);
+                    self.state.analyse_instance(callee_instance);
                 }
             }
             ArrowTarget::Entrypoint(..) => {
@@ -182,7 +178,7 @@ impl<'a, 'tcx> AnalysisNode<'a, 'tcx> {
         {
             Some(Instance::expect_resolve(
                 self.state.tcx,
-                self.ty_env,
+                crate::ty_env(),
                 callee,
                 args,
                 span,
@@ -199,10 +195,7 @@ impl<'tcx> AnalysisState<'tcx> {
     /// Visiting involves fetching the `body` associated with the instance,
     /// and checking if it requires special consideration as an async block.
     /// Finally a new [AnalysisNode] is created, and the [mir::visit::Visitor] is called using the preorder.
-    ///
-    /// In order to instantiate the body of the instance, we need a valid [TypingEnv] (of the caller).
-    /// The resulting normalized MIR should not be different for different [TypingEnv]s, as long as they are valid.
-    fn analyse_instance(&mut self, mut instance: Instance<'tcx>, ty_env: TypingEnv<'tcx>) {
+    fn analyse_instance(&mut self, mut instance: Instance<'tcx>) {
         if !self.callgraph.visit(instance) {
             return;
         }
@@ -228,14 +221,13 @@ impl<'tcx> AnalysisState<'tcx> {
         let body = self.tcx.instance_mir(instance.def);
         let body = instance.instantiate_mir_and_normalize_erasing_regions(
             self.tcx,
-            ty_env,
+            crate::ty_env(),
             EarlyBinder::bind(self.tcx, body.clone()),
         );
 
         let mut this: AnalysisNode<'_, 'tcx> = AnalysisNode {
             instance,
             body: &body,
-            ty_env: TypingEnv::codegen(self.tcx, instance.def_id()),
             state: self,
         };
 
@@ -287,10 +279,7 @@ impl<'tcx> AnalysisState<'tcx> {
 
     /// When a MIR Call (or call-like operation like casting as a fnptr) to a virtual fn is performed,
     /// visit all the [Instance]s that possibly implement that trait fn.
-    ///
-    /// In order to instantiate the dyn objects and their MIR bodies, we need a valid [TypingEnv] (of the caller).
-    /// The resulting normalized MIR should not be different for different [TypingEnv]s, as long as they are valid.
-    fn analyse_virtual(&mut self, instance: Instance<'tcx>, ty_env: TypingEnv<'tcx>, span: Span) {
+    fn analyse_virtual(&mut self, instance: Instance<'tcx>, span: Span) {
         if !matches!(instance.def, InstanceKind::Virtual(..)) {
             span_bug!(span, "Visiting a non-virtual {instance:?}");
         };
@@ -299,7 +288,7 @@ impl<'tcx> AnalysisState<'tcx> {
             return;
         }
 
-        for method in dyn_object_call_to_impl_methods(instance, ty_env, self.tcx) {
+        for method in dyn_object_call_to_impl_methods(instance, self.tcx) {
             // Add a 'fake' use to each of the VTable entries.
             self.callgraph.register_edge(
                 instance,
@@ -309,7 +298,7 @@ impl<'tcx> AnalysisState<'tcx> {
                     span,
                 },
             );
-            self.analyse_instance(method, ty_env);
+            self.analyse_instance(method);
         }
     }
 }
