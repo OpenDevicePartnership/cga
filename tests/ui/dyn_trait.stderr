@@ -35,13 +35,28 @@ error: call to function `std::rt::panic_fmt` which is a panic
 LL |         panic!("Default impl")
    |         ^^^^^^^^^^^^^^^^^^^^^^ expanded from here
    |
-   = note: this location is called in 3 different traces
+   = note: this location is called in 4 different traces
    = note: 3 different panics from this location
-   = note: backtrace (1 of 3):
+   = note: backtrace (1 of 4):
            0: std::rt::panic_fmt (called) <--
            1: <dyn_trait::DefaultImpl as dyn_trait::Test>::test (possible vtable resolution)
            2: <dyn dyn_trait::Test as dyn_trait::Test>::test - virtual#3 (called)
            3: dyn_trait::main (entrypoint)
 
-error: aborting due to 3 previous errors
+error: call to function `std::rt::panic_fmt` which is a panic
+  --> tests/ui/dyn_trait.rs:43:13
+   |
+LL |             panic!("Should trigger");
+   |             ^^^^^^^^^^^^^^^^^^^^^^^^ expanded from here
+   |
+   = note: this location is called in 4 different traces
+   = note: 3 different panics from this location
+   = note: backtrace (1 of 4):
+           0: std::rt::panic_fmt (called) <--
+           1: <dyn_trait::pr14::S as dyn_trait::pr14::Validate<u8>>::validate (possible vtable resolution)
+           2: <dyn dyn_trait::pr14::Validate<u8> as dyn_trait::pr14::Validate<u8>>::validate - virtual#3 (called)
+           3: dyn_trait::pr14::test (called)
+           4: dyn_trait::main (entrypoint)
+
+error: aborting due to 4 previous errors
 

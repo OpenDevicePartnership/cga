@@ -291,7 +291,7 @@ impl<'tcx> AnalysisState<'tcx> {
     /// In order to instantiate the dyn objects and their MIR bodies, we need a valid [TypingEnv] (of the caller).
     /// The resulting normalized MIR should not be different for different [TypingEnv]s, as long as they are valid.
     fn analyse_virtual(&mut self, instance: Instance<'tcx>, ty_env: TypingEnv<'tcx>, span: Span) {
-        let InstanceKind::Virtual(virtual_def_id, _) = instance.def else {
+        if !matches!(instance.def, InstanceKind::Virtual(..)) {
             span_bug!(span, "Visiting a non-virtual {instance:?}");
         };
 
@@ -299,7 +299,7 @@ impl<'tcx> AnalysisState<'tcx> {
             return;
         }
 
-        for method in dyn_object_call_to_impl_methods(virtual_def_id, ty_env, self.tcx) {
+        for method in dyn_object_call_to_impl_methods(instance, ty_env, self.tcx) {
             // Add a 'fake' use to each of the VTable entries.
             self.callgraph.register_edge(
                 instance,

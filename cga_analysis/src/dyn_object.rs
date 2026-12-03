@@ -1,14 +1,13 @@
-use rustc_hir::def_id::DefId;
 use rustc_log::tracing::*;
 use rustc_middle::ty::{GenericArgs, Instance, TyCtxt, TypingEnv};
 use rustc_type_ir::TypeVisitableExt;
 
 pub(crate) fn dyn_object_call_to_impl_methods<'tcx>(
-    virtual_def_id: DefId,
+    virtual_instance: Instance<'tcx>,
     ty_env: TypingEnv<'tcx>,
     tcx: TyCtxt<'tcx>,
 ) -> Vec<Instance<'tcx>> {
-    let trait_def_id = tcx.parent(virtual_def_id);
+    let trait_def_id = tcx.parent(virtual_instance.def_id());
 
     // When a dyn object vtable call is made, assume all impls of that trait are called.
     let trait_impls = tcx.trait_impls_of(trait_def_id);
@@ -38,12 +37,10 @@ pub(crate) fn dyn_object_call_to_impl_methods<'tcx>(
 
             // Replace dyn binder Self with a concrete Self of the type of self_ty.
             // Without this replacement a &dyn would be passed to the function, but it expects &self.
-            let trait_args = tcx.mk_args_from_iter(
-                std::iter::once(self_ty.into())
-                    .chain(GenericArgs::identity_for_item(tcx, virtual_def_id).iter().skip(1)),
-            );
+            let trait_args =
+                tcx.mk_args_from_iter(std::iter::once(self_ty.into()).chain(virtual_instance.args.iter().skip(1)));
 
-            Instance::try_resolve(tcx, ty_env, virtual_def_id, trait_args).unwrap_or_default()
+            Instance::try_resolve(tcx, ty_env, virtual_instance.def_id(), trait_args).unwrap_or_default()
         })
         .collect()
 }
