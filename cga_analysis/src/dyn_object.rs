@@ -1,5 +1,10 @@
+use rustc_infer::{
+    infer::TyCtxtInferExt,
+    traits::{Obligation, ObligationCause},
+};
 use rustc_log::tracing::*;
-use rustc_middle::ty::{GenericArgs, Instance, TyCtxt, TypingEnv};
+use rustc_middle::ty::{GenericArgs, Instance, TraitRef, TyCtxt, TypingEnv};
+use rustc_trait_selection::traits::query::evaluate_obligation::InferCtxtExt;
 use rustc_type_ir::TypeVisitableExt;
 
 pub(crate) fn dyn_object_call_to_impl_methods<'tcx>(
@@ -40,7 +45,46 @@ pub(crate) fn dyn_object_call_to_impl_methods<'tcx>(
             let trait_args =
                 tcx.mk_args_from_iter(std::iter::once(self_ty.into()).chain(virtual_instance.args.iter().skip(1)));
 
-            Instance::try_resolve(tcx, ty_env, virtual_instance.def_id(), trait_args).unwrap_or_default()
+            // Filter out impls that definitely do not implement our concrete trait type (given our concrete instance arguments).
+            if !trait_ref_applies(TraitRef::new(tcx, trait_def_id, trait_args), ty_env, tcx).optimistic() {
+                return None;
+            }
+
+            match Instance::try_resolve(tcx, ty_env, virtual_instance.def_id(), trait_args) {
+                Ok(Some(instance)) => Some(instance),
+                Ok(None) => {
+                    warn!("Failed to resolve dyn vtable call {virtual_instance:#?} for {impl_def_id:#?} with {trait_args:#?}");
+                    None
+                }
+                Err(err) => err.raise_fatal(),
+            }
         })
         .collect()
+}
+
+enum Applicability {
+    Applies,
+    DoesNotApply,
+    Ambiguous,
+}
+
+impl Applicability {
+    pub fn optimistic(&self) -> bool {
+        !matches!(self, Applicability::DoesNotApply)
+    }
+}
+
+/// Check if a [TraitRef] applies given the current [TypingEnv].
+fn trait_ref_applies<'tcx>(trait_ref: TraitRef<'tcx>, ty_env: TypingEnv<'tcx>, tcx: TyCtxt<'tcx>) -> Applicability {
+    let (infcx, param_env) = tcx.infer_ctxt().build_with_typing_env(ty_env);
+    let obligation = Obligation::new(tcx, ObligationCause::dummy(), param_env, trait_ref);
+    let result = infcx.evaluate_obligation_no_overflow(&obligation);
+
+    if result.must_apply_modulo_regions() {
+        Applicability::Applies
+    } else if result.may_apply() {
+        Applicability::Ambiguous
+    } else {
+        Applicability::DoesNotApply
+    }
 }
