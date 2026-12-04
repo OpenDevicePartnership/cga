@@ -1,17 +1,17 @@
-use rustc_hir::def_id::DefId;
+use rustc_infer::{
+    infer::TyCtxtInferExt,
+    traits::{Obligation, ObligationCause},
+};
 use rustc_log::tracing::*;
-use rustc_middle::ty::{GenericArgs, GenericArgsRef, Instance, TyCtxt, TypingEnv};
+use rustc_middle::ty::{GenericArgs, Instance, TraitRef, TyCtxt};
+use rustc_trait_selection::traits::query::evaluate_obligation::InferCtxtExt;
 use rustc_type_ir::TypeVisitableExt;
 
 pub(crate) fn dyn_object_call_to_impl_methods<'tcx>(
-    virtual_def_id: DefId,
-    // Not necessary?
-    _args: GenericArgsRef<'tcx>,
+    virtual_instance: Instance<'tcx>,
     tcx: TyCtxt<'tcx>,
 ) -> Vec<Instance<'tcx>> {
-    let trait_def_id = tcx.parent(virtual_def_id);
-
-    let typing_env = TypingEnv::codegen(tcx, virtual_def_id);
+    let trait_def_id = tcx.parent(virtual_instance.def_id());
 
     // When a dyn object vtable call is made, assume all impls of that trait are called.
     let trait_impls = tcx.trait_impls_of(trait_def_id);
@@ -21,7 +21,7 @@ pub(crate) fn dyn_object_call_to_impl_methods<'tcx>(
         .chain(trait_impls.non_blanket_impls().values().flatten())
         .filter_map(|impl_def_id| {
             let Ok(impl_trait) =
-                tcx.try_normalize_erasing_regions(typing_env, tcx.impl_trait_ref(*impl_def_id).instantiate_identity())
+                tcx.try_normalize_erasing_regions(crate::ty_env(), tcx.impl_trait_ref(*impl_def_id).instantiate_identity())
             else {
                 info!("Failed to normalize {impl_def_id:?}");
                 return None;
@@ -41,12 +41,49 @@ pub(crate) fn dyn_object_call_to_impl_methods<'tcx>(
 
             // Replace dyn binder Self with a concrete Self of the type of self_ty.
             // Without this replacement a &dyn would be passed to the function, but it expects &self.
-            let trait_args = tcx.mk_args_from_iter(
-                std::iter::once(self_ty.into())
-                    .chain(GenericArgs::identity_for_item(tcx, virtual_def_id).iter().skip(1)),
-            );
+            let trait_args =
+                tcx.mk_args_from_iter(std::iter::once(self_ty.into()).chain(virtual_instance.args.iter().skip(1)));
 
-            Instance::try_resolve(tcx, typing_env, virtual_def_id, trait_args).unwrap_or_default()
+            // Filter out impls that definitely do not implement our concrete trait type (given our concrete instance arguments).
+            if !trait_ref_applies(TraitRef::from_assoc(tcx, trait_def_id, trait_args), tcx).optimistic() {
+                return None;
+            }
+
+            match Instance::try_resolve(tcx, crate::ty_env(), virtual_instance.def_id(), trait_args) {
+                Ok(Some(instance)) => Some(instance),
+                Ok(None) => {
+                    warn!("Failed to resolve dyn vtable call {virtual_instance:#?} for {impl_def_id:#?} with {trait_args:#?}");
+                    None
+                }
+                Err(err) => err.raise_fatal(),
+            }
         })
         .collect()
+}
+
+enum Applicability {
+    Applies,
+    DoesNotApply,
+    Ambiguous,
+}
+
+impl Applicability {
+    pub fn optimistic(&self) -> bool {
+        !matches!(self, Applicability::DoesNotApply)
+    }
+}
+
+/// Check if a [TraitRef] satisfies the trait solver.
+fn trait_ref_applies<'tcx>(trait_ref: TraitRef<'tcx>, tcx: TyCtxt<'tcx>) -> Applicability {
+    let (infcx, param_env) = tcx.infer_ctxt().build_with_typing_env(crate::ty_env());
+    let obligation = Obligation::new(tcx, ObligationCause::dummy(), param_env, trait_ref);
+    let result = infcx.evaluate_obligation_no_overflow(&obligation);
+
+    if result.must_apply_modulo_regions() {
+        Applicability::Applies
+    } else if result.may_apply() {
+        Applicability::Ambiguous
+    } else {
+        Applicability::DoesNotApply
+    }
 }

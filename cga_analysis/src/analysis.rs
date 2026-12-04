@@ -5,7 +5,7 @@ use rustc_middle::mir::Operand;
 use rustc_middle::mir::{self, Body, CastKind, Location, Rvalue, Terminator, TerminatorKind, visit::Visitor as _};
 use rustc_middle::mono::MonoItem;
 use rustc_middle::ty::adjustment::PointerCoercion;
-use rustc_middle::ty::{self, EarlyBinder, Instance, InstanceKind, ShimKind, TyCtxt, TypingEnv};
+use rustc_middle::ty::{self, EarlyBinder, Instance, InstanceKind, ShimKind, TyCtxt};
 use rustc_span::{Span, span_bug};
 use rustc_type_ir::CoroutineArgs;
 
@@ -40,7 +40,7 @@ struct AnalysisNode<'a, 'tcx> {
     instance: Instance<'tcx>,
 
     /// The [Body] belonging to that [Instance].
-    body: &'tcx Body<'tcx>,
+    body: &'a Body<'tcx>,
 
     /// A reference to the global [AnalysisState].
     state: &'a mut AnalysisState<'tcx>,
@@ -101,14 +101,7 @@ impl<'a, 'tcx> mir::visit::Visitor<'tcx> for AnalysisNode<'a, 'tcx> {
             TerminatorKind::Call { func, .. } | TerminatorKind::TailCall { func, .. } => {
                 self.resolve_fn_operand_opt(func, span)
             }
-            TerminatorKind::Drop { place, .. } => {
-                let ty = self.instance.instantiate_mir_and_normalize_erasing_regions(
-                    tcx,
-                    TypingEnv::codegen(tcx, self.instance.def_id()),
-                    EarlyBinder::bind(tcx, place.ty(self.body, tcx)),
-                );
-                Some(Instance::resolve_drop_glue(tcx, ty.ty))
-            }
+            TerminatorKind::Drop { place, .. } => Some(Instance::resolve_drop_glue(tcx, place.ty(self.body, tcx).ty)),
             _ => None,
         } {
             self.register_arrow(Arrow::for_location(ArrowTarget::Called(instance), self.body, source));
@@ -127,7 +120,7 @@ impl<'a, 'tcx> mir::visit::Visitor<'tcx> for AnalysisNode<'a, 'tcx> {
         {
             let arrow = Arrow::for_location(
                 ArrowTarget::FnPtrCast(instance),
-                self.body,
+                &self.body,
                 *self.body.source_info(location),
             );
             self.register_arrow(arrow);
@@ -156,18 +149,13 @@ impl<'a, 'tcx> AnalysisNode<'a, 'tcx> {
             // Dead ends with no further arrows.
             ArrowTarget::BuiltinMirAssert | ArrowTarget::AsyncPanic => (),
             // In any other case we should have fully monomorphized the function.
-            ArrowTarget::Called(_) | ArrowTarget::VTableCalled(_) | ArrowTarget::FnPtrCast(_) => {
-                let callee_instance = arrow.opt_instance().unwrap_or_else(|| {
-                    span_bug!(
-                        arrow.span,
-                        "called expect_instance on an arrow that does not have an instance"
-                    )
-                });
-
+            ArrowTarget::Called(callee_instance)
+            | ArrowTarget::VTableCalled(callee_instance)
+            | ArrowTarget::FnPtrCast(callee_instance) => {
                 if let InstanceKind::Virtual(..) = callee_instance.def {
-                    self.state.analyse_virtual(*callee_instance, arrow.span);
+                    self.state.analyse_virtual(callee_instance, arrow.span);
                 } else {
-                    self.state.analyse_instance(*callee_instance);
+                    self.state.analyse_instance(callee_instance);
                 }
             }
             ArrowTarget::Entrypoint(..) => {
@@ -188,16 +176,11 @@ impl<'a, 'tcx> AnalysisNode<'a, 'tcx> {
         if let ty::FnDef(callee, args) = *operand.ty(self.body, self.state.tcx).kind()
             && let Some(args) = args.no_bound_vars()
         {
-            let ty_env = TypingEnv::codegen(self.state.tcx, self.instance.def_id());
             Some(Instance::expect_resolve(
                 self.state.tcx,
-                ty_env,
+                crate::ty_env(),
                 callee,
-                self.instance.instantiate_mir_and_normalize_erasing_regions(
-                    self.state.tcx,
-                    ty_env,
-                    EarlyBinder::bind(self.state.tcx, args),
-                ),
+                args,
                 span,
             ))
         } else {
@@ -236,25 +219,33 @@ impl<'tcx> AnalysisState<'tcx> {
         }
 
         let body = self.tcx.instance_mir(instance.def);
+        let Ok(body) = instance.try_instantiate_mir_and_normalize_erasing_regions(
+            self.tcx,
+            crate::ty_env(),
+            EarlyBinder::bind(self.tcx, body.clone()),
+        ) else {
+            warn!("Failed to normalize MIR body of {instance:?}, skipping");
+            return;
+        };
 
         let mut this: AnalysisNode<'_, 'tcx> = AnalysisNode {
             instance,
-            body,
+            body: &body,
             state: self,
         };
 
-        if let Some(CoroutineKind::Desugared(CoroutineDesugaring::Async, _)) = body.coroutine_kind() {
+        if let Some(CoroutineKind::Desugared(CoroutineDesugaring::Async, _)) = this.body.coroutine_kind() {
             // TODO this implementation block is fragile.
-            debug!("visiting (async coroutine) {instance:#?} {body:#?}");
+            debug!("visiting (async coroutine) {instance:#?} {:#?}", this.body);
 
             // Visit all BB's associated with Unresumed discriminators.
             // Do not visit "Returned" and "Panicked" discriminator bb's, instead emit a ArrowKind::AsyncPanic
             // BB0 is the switch statement
 
-            let switch_bb = &body[body.basic_blocks.start_node()];
+            let switch_bb = &this.body[this.body.basic_blocks.start_node()];
             let TerminatorKind::SwitchInt { targets, .. } = &switch_bb.terminator().kind else {
                 span_bug!(
-                    body.span,
+                    this.body.span,
                     "Expected async coroutine with a switch for the discriminator in the first basic block"
                 );
             };
@@ -265,14 +256,14 @@ impl<'tcx> AnalysisState<'tcx> {
 
                 match value {
                     RETURNED => {
-                        let data = &body[bb];
+                        let data = &this.body[bb];
                         let source_info = data.terminator().source_info;
 
-                        this.register_arrow(Arrow::for_location(ArrowTarget::AsyncPanic, body, source_info));
+                        this.register_arrow(Arrow::for_location(ArrowTarget::AsyncPanic, &this.body, source_info));
                     }
                     POISONED => {} // Ignore
                     _ => {
-                        for (bb, data) in mir::traversal::Preorder::new(body, bb) {
+                        for (bb, data) in mir::traversal::Preorder::new(&this.body, bb) {
                             this.visit_basic_block_data(bb, data);
                         }
                     }
@@ -283,7 +274,7 @@ impl<'tcx> AnalysisState<'tcx> {
         } else {
             // TODO instead of directly traversing the MIR, try to const_eval any calls to eliminate unreachable SwitchInt branches.
             debug!("visiting (normal preorder) {instance:#?}");
-            for (bb, data) in mir::traversal::preorder(body) {
+            for (bb, data) in mir::traversal::preorder(&this.body) {
                 this.visit_basic_block_data(bb, data);
             }
         }
@@ -292,7 +283,7 @@ impl<'tcx> AnalysisState<'tcx> {
     /// When a MIR Call (or call-like operation like casting as a fnptr) to a virtual fn is performed,
     /// visit all the [Instance]s that possibly implement that trait fn.
     fn analyse_virtual(&mut self, instance: Instance<'tcx>, span: Span) {
-        let InstanceKind::Virtual(virtual_def_id, _) = instance.def else {
+        if !matches!(instance.def, InstanceKind::Virtual(..)) {
             span_bug!(span, "Visiting a non-virtual {instance:?}");
         };
 
@@ -300,7 +291,7 @@ impl<'tcx> AnalysisState<'tcx> {
             return;
         }
 
-        for method in dyn_object_call_to_impl_methods(virtual_def_id, instance.args, self.tcx) {
+        for method in dyn_object_call_to_impl_methods(instance, self.tcx) {
             // Add a 'fake' use to each of the VTable entries.
             self.callgraph.register_edge(
                 instance,
