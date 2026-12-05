@@ -4,8 +4,8 @@ error: call to associated function `std::process::Command::new` which can panic
 7 |     let _ = std::process::Command::new("evil");
   |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
   |
-  = note: 18 different panics from this location
-  = note: backtrace (1 of 1905227793):
+  = note: 20 different panics from this location
+  = note: backtrace (1 of 2070973481):
           0: std::rt::panic_fmt (called)
           1: alloc::raw_vec::RawVec::<u8>::into_box (called)
           2: std::vec::Vec::<u8>::into_boxed_slice (called)
@@ -23,8 +23,8 @@ error: call to drop of `std::process::Command` which can panic
 7 |     let _ = std::process::Command::new("evil");
   |                                               ^
   |
-  = note: 18 different panics from this location
-  = note: backtrace (1 of 1905260237):
+  = note: 20 different panics from this location
+  = note: backtrace (1 of 2071007365):
           0: core::panicking::panic_nounwind_fmt (called)
           1: <usize as std::slice::SliceIndex<[T]>>::get_unchecked_mut::precondition_check (called)
           2: <usize as std::slice::SliceIndex<[u8]>>::get_unchecked_mut (called)
@@ -42,7 +42,7 @@ error: call to associated function `std::process::Command::new` which is denylis
 7 |     let _ = std::process::Command::new("evil");
   |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
   |
-  = note: 117 different denylisted functions from this location
+  = note: 127 different denylisted functions from this location
   = note: backtrace:
           0: std::process::Command::new::<&str> (called) <--
           1: fail_denylist::test (called)
@@ -59,8 +59,8 @@ error: call to drop of `std::process::Command` which can call denylisted functio
 7 |     let _ = std::process::Command::new("evil");
   |                                               ^
   |
-  = note: 111 different denylisted functions from this location
-  = note: backtrace (1 of 19453009):
+  = note: 121 different denylisted functions from this location
+  = note: backtrace (1 of 19605569):
           0: std::sys::fs::unix::debug_assert_fd_is_open (called)
           1: <std::os::fd::OwnedFd as std::ops::Drop>::drop (called)
           2: drop of `std::os::fd::OwnedFd` (called)
