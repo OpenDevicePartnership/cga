@@ -204,7 +204,13 @@ impl<'tcx> AnalysisState<'tcx> {
 
         if let Some(intrinsic) = self.tcx.intrinsic(owner) {
             // If the intrinsic will be overwritten in codegen, we should not explore the shim MIR further.
-            if intrinsic.must_be_overridden || self.tcx.sess.replaced_intrinsics.contains(&intrinsic.name) {
+            if intrinsic.must_be_overridden
+                || self
+                    .tcx
+                    .sess
+                    .replaced_rustc_intrinsics
+                    .contains(crate::intrinsic_symbol(&intrinsic.name))
+            {
                 return;
             }
             // Switch the Instance from InstanceKind::Intrinsic to InstanceKind::Item.
@@ -243,7 +249,7 @@ impl<'tcx> AnalysisState<'tcx> {
             // BB0 is the switch statement
 
             let switch_bb = &this.body[this.body.basic_blocks.start_node()];
-            let TerminatorKind::SwitchInt { targets, .. } = &switch_bb.terminator().kind else {
+            let TerminatorKind::SwitchInt { targets, .. } = &switch_bb.terminator.kind else {
                 span_bug!(
                     this.body.span,
                     "Expected async coroutine with a switch for the discriminator in the first basic block"
@@ -257,7 +263,7 @@ impl<'tcx> AnalysisState<'tcx> {
                 match value {
                     RETURNED => {
                         let data = &this.body[bb];
-                        let source_info = data.terminator().source_info;
+                        let source_info = data.terminator.source_info;
 
                         this.register_arrow(Arrow::for_location(ArrowTarget::AsyncPanic, &this.body, source_info));
                     }
