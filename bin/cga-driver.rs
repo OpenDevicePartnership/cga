@@ -18,7 +18,7 @@ use rustc_interface::interface;
 use rustc_lint::LintStore;
 use rustc_middle::ty::TyCtxt;
 use rustc_session::EarlyDiagCtxt;
-use rustc_session::config::ErrorOutputType;
+use rustc_session::output::ErrorOutputType;
 use rustc_span::Symbol;
 
 use cga_analysis::{DENYLISTED, PANICS};
