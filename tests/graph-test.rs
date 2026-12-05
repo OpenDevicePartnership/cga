@@ -80,8 +80,8 @@ fn empty_binary_has_no_startup_only_graph_components() {
 #[test]
 fn intrinsics_skip_backend_bodies_and_keep_real_fallbacks() {
     let graph = extract("intrinsics.rs", &[]);
-    // `black_box` must be overridden, and the LLVM backend replaces `sqrtf16`.
-    for intrinsic in ["::intrinsics::black_box", "::intrinsics::sqrtf16"] {
+    // `black_box` must be overridden, and the LLVM backend replaces `sqrt`.
+    for intrinsic in ["::intrinsics::black_box", "::intrinsics::sqrt"] {
         assert!(graph.nodes.iter().any(|node| node.name.contains(intrinsic)));
         assert!(
             !graph
