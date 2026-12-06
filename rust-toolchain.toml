@@ -1,5 +1,5 @@
 [toolchain]
-channel = "nightly-2026-12-05"
+channel = "nightly-2026-12-06"
 components = ["cargo", "llvm-tools", "rust-src", "rust-std", "rustc", "rustc-dev", "rustfmt", "clippy"]
 profile = "minimal"
 targets = ["thumbv8m.main-none-eabihf"]
