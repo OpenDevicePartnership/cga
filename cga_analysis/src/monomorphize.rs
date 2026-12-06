@@ -451,7 +451,9 @@ fn visit_instance_use<'tcx>(
             | ty::ShimKind::FnPtr(..)
             | ty::ShimKind::Clone(..)
             | ty::ShimKind::FnAddrAsPtr(..)
-            | ty::ShimKind::FnPtrFromPtr(..),
+            | ty::ShimKind::FnPtrFromPtr(..)
+            | ty::ShimKind::FnStaticInstance(..)
+            | ty::ShimKind::FnStaticAsPtr(..),
         )
         | ty::InstanceKind::Item(..) => {
             output.push(create_fn_mono_item(tcx, instance, source));
