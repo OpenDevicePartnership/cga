@@ -1,4 +1,6 @@
 /target
+/artifacts
+
 main
 rustc-ice-*
 /tests/**/target
