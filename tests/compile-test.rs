@@ -203,7 +203,7 @@ fn run_ui_cargo(cx: &TestContext) {
         },
         |config, file_contents| {
             let mut path = file_contents.span().file;
-            path.set_file_name("callgraph.json");
+            path.set_file_name("callgraph.dot");
             config
                 .program
                 .args

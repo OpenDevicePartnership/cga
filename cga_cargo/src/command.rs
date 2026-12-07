@@ -126,7 +126,7 @@ pub fn exec(opts: Opts) -> ExitStatus {
                 prepare_cargo(&input, cargo),
                 Some(ExtractInstructions {
                     output_path,
-                    output_format: OutputFormat::Json,
+                    output_format: OutputFormat::Dot,
                 }),
             )
         }
