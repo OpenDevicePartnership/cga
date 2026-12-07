@@ -207,8 +207,17 @@ impl<'tcx> AnalysisState<'tcx> {
             if intrinsic.must_be_overridden || self.tcx.sess.replaced_intrinsics.contains(&intrinsic.name) {
                 return;
             }
-            // Switch the Instance from InstanceKind::Intrinsic to InstanceKind::Item.
-            instance = ty::Instance::new_raw(owner, instance.args);
+            // Insert an [Arrow] from [InstanceKind::Intrinsic] to [InstanceKind::Item].
+            let item_instance = ty::Instance::new_raw(owner, instance.args);
+            self.callgraph.register_edge(
+                instance,
+                Arrow {
+                    target: ArrowTarget::Called(item_instance),
+                    span: self.tcx.def_span(owner),
+                    hir_id: None,
+                },
+            );
+            instance = item_instance;
         }
 
         if !self.tcx.is_mir_available(owner) {
