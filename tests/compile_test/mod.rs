@@ -10,18 +10,26 @@ use std::process::Command;
 
 use cga_data::cmd::{DriverInput, LintConfig};
 
+pub(crate) mod status_emitter;
 pub(crate) mod ui;
 pub(crate) mod ui_cargo;
 
 pub(crate) struct TestContext {
     args: Args,
+
+    /// Path to which store actual file output (like for bless) when a test fails.
+    path_for_actual: Option<PathBuf>,
 }
 
 impl TestContext {
     pub fn new() -> Self {
         let mut args = Args::test().unwrap();
         args.bless |= var_os("RUSTC_BLESS").is_some_and(|v| v != "0");
-        Self { args }
+
+        Self {
+            args,
+            path_for_actual: var_os("CGA_PATH_FOR_ACTUAL").map(PathBuf::from),
+        }
     }
 
     pub fn base_config(&self, test_dir: &str, mandatory_annotations: bool) -> Config {

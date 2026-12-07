@@ -1,9 +1,9 @@
-use ui_test::status_emitter::StatusEmitter;
 use ui_test::{CommandBuilder, Match};
 
 use std::env::{self};
 
 use crate::compile_test::TestContext;
+use crate::compile_test::status_emitter::WrappingStatusEmitter;
 
 pub(crate) fn run(cx: &TestContext) {
     let mut config = cx.base_config("ui-cargo", false);
@@ -62,7 +62,7 @@ pub(crate) fn run(cx: &TestContext) {
                 config.target = Some(std::fs::read_to_string(path).unwrap());
             }
         },
-        Box::<dyn StatusEmitter>::from(cx.args.format),
+        Box::new(WrappingStatusEmitter::text_diff(cx.path_for_actual.clone())),
     )
     .unwrap();
 }
