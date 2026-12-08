@@ -53,6 +53,7 @@ jobs:
           manifest-path: ./Cargo.toml
           command: check
           arguments: --all-features --locked
+          command-arguments: --deny warnings
 
   machete:
     # cargo-machete checks for unused dependencies in Cargo.toml files

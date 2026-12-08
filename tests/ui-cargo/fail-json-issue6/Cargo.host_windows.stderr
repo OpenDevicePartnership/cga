@@ -5,8 +5,8 @@ error: call to method `<T as std::convert::Into<U>>::into` which can panic
   |                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ expanded from here
   |
   = note: this location is called in 1070 different traces
-  = note: 14 different panics from this location
-  = note: backtrace (1 of 43870):
+  = note: 17 different panics from this location
+  = note: backtrace (1 of 49220):
           0: core::panicking::panic_nounwind_fmt (called)
           1: std::vec::Vec::<T, A>::set_len::precondition_check (called)
           2: std::vec::Vec::<u8>::set_len (called)
@@ -27,8 +27,8 @@ error: call to function `jsonschema::validator_for` which can panic
 3 |     let validator = jsonschema::validator_for(&schema).unwrap();
   |                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
   |
-  = note: 43 different panics from this location
-  = note: backtrace (1 of 2727315927611676):
+  = note: 46 different panics from this location
+  = note: backtrace (1 of 2792357379547907):
           0: std::rt::panic_fmt (called)
           1: <std::sync::Arc<dyn jsonschema::Retrieve> as std::ops::Drop>::drop (called)
           2: drop of `std::sync::Arc<dyn jsonschema::Retrieve>` (called)
@@ -44,8 +44,8 @@ error: call to function `serde_json::to_value` which can panic
   |                                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ expanded from here
   |
   = note: this location is called in 58 different traces
-  = note: 14 different panics from this location
-  = note: backtrace (1 of 2378):
+  = note: 17 different panics from this location
+  = note: backtrace (1 of 2668):
           0: core::panicking::panic_nounwind_fmt (called)
           1: std::vec::Vec::<T, A>::set_len::precondition_check (called)
           2: std::vec::Vec::<u8>::set_len (called)
@@ -68,8 +68,8 @@ error: call to method `jsonschema::Validator::<F>::is_valid` which can panic
 4 |     println!("{}", validator.is_valid(&serde_json::json!("example")));
   |                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
   |
-  = note: 15 different panics from this location
-  = note: backtrace (1 of 654487272135):
+  = note: 18 different panics from this location
+  = note: backtrace (1 of 676864452465):
           0: std::rt::panic_fmt (called)
           1: jsonschema::json::cmp::equal_numbers::<&serde_json::Number> (called)
           2: <jsonschema::keywords::const_::ConstNumberValidator as jsonschema::validator::Validate>::is_valid (possible vtable resolution)
@@ -85,7 +85,7 @@ error: call to drop of `serde_json::Value` which can panic
   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ expanded from here
   |
   = note: this location is called in 12295 different traces
-  = note: 16 different panics from this location
+  = note: 19 different panics from this location
   = note: backtrace (1 of 3024570):
           0: core::panicking::panic_nounwind_fmt (called)
           1: std::ptr::read::precondition_check (called)
@@ -103,8 +103,8 @@ error: call to method `std::result::Result::<T, E>::unwrap` which can panic
 3 |     let validator = jsonschema::validator_for(&schema).unwrap();
   |                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
   |
-  = note: 14 different panics from this location
-  = note: backtrace (1 of 7545641089):
+  = note: 17 different panics from this location
+  = note: backtrace (1 of 7725601716):
           0: std::rt::panic_fmt (called)
           1: std::result::unwrap_failed::unwrap_failed_inner (called)
           2: std::result::unwrap_failed::<jsonschema::ValidationError<'_>> (called)

@@ -9,7 +9,7 @@
 //!
 //! `NoConstOrStatic` has been added, as well as an extra check for the existence of the `no_mangle` and `export_name` attributes.
 
-use rustc_attr_ir::{HasAttrs, InlineAttr, lang_items::LangItem};
+use rustc_attr_ir::{InlineAttr, find_attr, lang_items::LangItem};
 use rustc_data_structures::fx::FxIndexMap;
 use rustc_hir::{
     ImplItemId, ItemId,
@@ -304,15 +304,10 @@ impl<'v> RootCollector<'_, 'v> {
             return false;
         }
 
-        let has_export_link_name = HasAttrs::get_attrs(def_id, &self.tcx).iter().any(|attr| {
-            matches!(
-                attr,
-                rustc_attr_ir::Attribute::Parsed(rustc_attr_ir::AttributeKind::ExportName { .. })
-            )
-        });
-        let no_mangle = attrs.flags.contains(CodegenFnAttrFlags::NO_MANGLE);
+        let has_export_link_name = find_attr!(self.tcx, def_id, rustc_attr_ir::AttributeKind::ExportName { .. });
+        let has_no_mangle = find_attr!(self.tcx, def_id, rustc_attr_ir::AttributeKind::NoMangle { .. });
 
-        has_export_link_name || no_mangle
+        has_export_link_name || has_no_mangle
     }
 
     /// If `def_id` represents a root, pushes it onto the list of
@@ -404,7 +399,8 @@ fn visit_instance_use<'tcx>(
         return;
     }
     if let Some(intrinsic) = tcx.intrinsic(instance.def_id()) {
-        if let Some(_requirement) = ValidityRequirement::from_intrinsic(intrinsic.name) {
+        let symbol = crate::intrinsic_symbol(&intrinsic.name);
+        if let Some(_requirement) = ValidityRequirement::from_rustc_intrinsic(*symbol) {
             // The intrinsics assert_inhabited, assert_zero_valid, and assert_mem_uninitialized_valid will
             // be lowered in codegen to nothing or a call to panic_nounwind. So if we encounter any
             // of those intrinsics, we need to include a mono item for panic_nounwind, else we may try to
@@ -414,7 +410,7 @@ fn visit_instance_use<'tcx>(
             if tcx.should_codegen_locally(panic_instance) {
                 output.push(create_fn_mono_item(tcx, panic_instance, source));
             }
-        } else if !intrinsic.must_be_overridden && !tcx.sess.replaced_intrinsics.contains(&intrinsic.name) {
+        } else if !intrinsic.must_be_overridden && !tcx.sess.replaced_rustc_intrinsics.contains(symbol) {
             // Codegen the fallback body of intrinsics with fallback bodies.
             // We have to skip this otherwise as there's no body to codegen.
             // We also skip intrinsics the backend handles, to reduce monomorphizations.
@@ -454,8 +450,10 @@ fn visit_instance_use<'tcx>(
             | ty::ShimKind::ConstructCoroutineInClosure { .. }
             | ty::ShimKind::FnPtr(..)
             | ty::ShimKind::Clone(..)
-            | ty::ShimKind::FnPtrAsPtr(..)
-            | ty::ShimKind::FnPtrFromPtr(..),
+            | ty::ShimKind::FnAddrAsPtr(..)
+            | ty::ShimKind::FnPtrFromPtr(..)
+            | ty::ShimKind::FnStaticInstance(..)
+            | ty::ShimKind::FnStaticAsPtr(..),
         )
         | ty::InstanceKind::Item(..) => {
             output.push(create_fn_mono_item(tcx, instance, source));

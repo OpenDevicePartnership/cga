@@ -217,6 +217,12 @@ criteria = "safe-to-run"
 version = "4.3.0"
 notes = "Full audit: forbid(unsafe_code), no unsafe/fs/net; build.rs only runs rustc --version for cfg detection; color detection delegated to optional supports-color dep. Assisted-by: copilot-cli:claude-opus-4.8 cargo-vet"
 
+[[audits.pin-project-lite]]
+who = "Jerry Xie <jerryxie@microsoft.com>"
+criteria = "safe-to-deploy"
+delta = "0.2.17 -> 0.2.19"
+notes = "Reviewed complete delta and generated unsafe context. Fixes project_replace/PinnedDrop incompatibility, cfg-disabled and wrong-type destructor bypasses, unsized Drop checking, and unsupported negative projection syntax. Existing projection/replacement unsafe and panic-cleanup invariants preserved. No production dependencies, build script, proc macros, or ambient I/O. New dev-only build-context 0.1.6 checked: expected Cargo/rustc environment, compiler version query, and OUT_DIR generation only. Runtime/drop-order tests and rejection regressions verified. Assisted-by: GitHub Copilot:gpt-6.1-sol cargo-vet"
+
 [[audits.prettydiff]]
 who = "Jerry Xie <jerryxie@microsoft.com>"
 criteria = "safe-to-run"
