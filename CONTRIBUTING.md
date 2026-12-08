@@ -14,6 +14,16 @@ you have the right to submit those contributions under those terms.
 If you wish to contribute code or documentation authored by others, or using the terms of any other license, please indicate that clearly in your
 pull request so that the project team can discuss the situation with you.
 
+## Dependency Checks
+
+CI uses cargo-deny to check dependency advisories, licenses, sources, and
+bans. This includes transitive unmaintained crates, and warnings fail CI.
+To run the same checks locally with cargo-deny installed:
+
+```sh
+cargo deny --all-features --locked check --deny warnings
+```
+
 ## Commit Message
 
 * Use meaningful commit messages. See [this blogpost](http://tbaggery.com/2008/04/19/a-note-about-git-commit-messages.html)
