@@ -139,8 +139,8 @@ fn no_empty_drop_glue() {
     assert!(
         !graph
             .edges
-            .iter()
-            .flat_map(|(_, edges)| edges)
+            .values()
+            .flatten()
             .filter_map(|edge| edge.kind.opt_node_id())
             .any(|to| node_name(&graph, to).contains("- shim(None)")),
         "Callgraph still contains empty shims: {graph:#?}"

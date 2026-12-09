@@ -117,14 +117,11 @@ impl TestContext {
         })
         .unwrap();
 
-        config.program.envs.extend(
-            [
-                // Prevent rustc from creating `rustc-ice-*` files the console output is enough.
-                ("RUSTC_ICE".into(), Some("0".into())),
-                ("CGA_INPUT".into(), Some(cga_input.into())),
-            ]
-            .into_iter(),
-        );
+        config.program.envs.extend([
+            // Prevent rustc from creating `rustc-ice-*` files the console output is enough.
+            ("RUSTC_ICE".into(), Some("0".into())),
+            ("CGA_INPUT".into(), Some(cga_input.into())),
+        ]);
 
         if let Some(host_libs) = option_env!("HOST_LIBS") {
             let deps_dir = Path::new(host_libs).join("deps");

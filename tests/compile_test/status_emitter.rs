@@ -69,15 +69,12 @@ impl Summary for WrappingSummary {
 
         if let Some(path_for_actual) = &self.options.path_for_actual {
             for error in errors {
-                match error {
-                    Error::OutputDiffers { path, actual, .. } => {
-                        // Store the actual output in the provided directory
-                        // (and create it if it does not yet exist)
-                        let dest = path_for_actual.join(path);
-                        std::fs::create_dir_all(dest.parent().unwrap()).unwrap();
-                        std::fs::write(dest, actual).unwrap();
-                    }
-                    _ => (),
+                if let Error::OutputDiffers { path, actual, .. } = error {
+                    // Store the actual output in the provided directory
+                    // (and create it if it does not yet exist)
+                    let dest = path_for_actual.join(path);
+                    std::fs::create_dir_all(dest.parent().unwrap()).unwrap();
+                    std::fs::write(dest, actual).unwrap();
                 }
             }
         };
