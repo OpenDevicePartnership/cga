@@ -68,5 +68,11 @@ impl Flag for GraphDiff {
 
 fn normalize(_config: &TestConfig, text: Vec<u8>) -> Vec<u8> {
     // Graph backslash pattern as used for Windows.
-    text.replace("\\\\", "/")
+    let text = text.replace("\\\\", "/");
+
+    // Remove carriage returns when running tests on Windows. (as in ui_test::Config)
+    #[cfg(windows)]
+    let text = text.replace(b"\r", b"");
+
+    text
 }

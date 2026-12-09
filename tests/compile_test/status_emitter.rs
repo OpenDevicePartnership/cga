@@ -253,7 +253,7 @@ fn print_error(error: &Error, path: &Path) {
         }
         Error::OutputDiffers {
             path: output_path,
-            actual: _,
+            actual,
             output,
             expected,
             bless_command,
@@ -283,10 +283,18 @@ fn print_error(error: &Error, path: &Path) {
             } else {
                 print_error_header("actual output differed from expected");
                 bless();
-                println!("{}", format!("--- {}", display(output_path)).red());
+                println!(
+                    "{}",
+                    format!("--- {} [len:{}]", display(output_path), expected.len()).red()
+                );
                 println!(
                     "{} (diff printing has been disabled)", // Do not compute diffs for CGA as they can be too large.
-                    format!("+++ <{} output>", output_path.extension().unwrap().to_str().unwrap()).green()
+                    format!(
+                        "+++ <{} output [len:{}]>",
+                        output_path.extension().unwrap().to_str().unwrap(),
+                        actual.len()
+                    )
+                    .green()
                 );
             }
         }
