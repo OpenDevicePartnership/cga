@@ -21,6 +21,7 @@ pub(crate) fn run(cx: &TestContext) {
     config.program.envs.extend([
         ("RUSTFLAGS".into(), Some("-Dwarnings".into())),
         ("CARGO_INCREMENTAL".into(), Some("0".into())),
+        ("CARGO_PROFILE_DEV_TRIM_PATHS".into(), Some("all".into())),
     ]);
     // We need to do this while we still have a rustc in the `program` field.
     config.fill_host_and_target().unwrap();
