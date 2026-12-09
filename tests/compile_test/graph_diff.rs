@@ -34,11 +34,13 @@ impl Flag for GraphDiff {
 
         // Note: do not assume the actual or reference file exists.
         let actual: Vec<u8> = std::fs::read(&actual_path).unwrap_or_default();
-        let actual_normalized = normalize(config, actual.clone());
-
         let reference = std::fs::read(&reference_path).unwrap_or_default();
 
-        if actual_normalized == reference {
+        // Normalize both files (reference too, as carriage returns might be mixed up in there)
+        let actual_normalized = normalize(config, actual.clone());
+        let reference_normalized = normalize(config, reference.clone());
+
+        if actual_normalized == reference_normalized {
             return Ok(());
         }
 
@@ -57,7 +59,7 @@ impl Flag for GraphDiff {
                 path: reference_path,
                 actual: actual_normalized,
                 output: actual,
-                expected: reference,
+                expected: reference_normalized,
                 bless_command: config.config.bless_command.clone(),
             }],
             stderr: output.stderr.clone(),
