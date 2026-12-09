@@ -29,6 +29,7 @@ serde_json = "1.0"
 
 [dev-dependencies]
 ui_test = { version = "0.30.7", default-features = false, features = ["rustc"] }
+bstr = "1.12.3"
 
 [features]
 

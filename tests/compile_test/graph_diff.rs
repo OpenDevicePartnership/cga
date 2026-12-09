@@ -1,5 +1,6 @@
 //! Module to compare the generated Graphciz graph when running `cargo cga test` with the stored copy in the repository.
 
+use bstr::ByteSlice;
 use ui_test::{Error, Errored, build_manager::BuildManager, custom_flags::Flag, per_test_config::TestConfig};
 
 use crate::compile_test::test_to_output_path;
@@ -32,18 +33,20 @@ impl Flag for GraphDiff {
         let reference_path = test_path.with_extension(config.extension("callgraph"));
 
         // Note: do not assume the actual or reference file exists.
-        let actual = std::fs::read(&actual_path).unwrap_or_default();
+        let actual: Vec<u8> = std::fs::read(&actual_path).unwrap_or_default();
+        let actual_normalized = normalize(config, actual.clone());
+
         let reference = std::fs::read(&reference_path).unwrap_or_default();
 
-        if actual == reference {
+        if actual_normalized == reference {
             return Ok(());
         }
 
         if self.bless {
-            if actual.is_empty() {
+            if actual_normalized.is_empty() {
                 let _ = std::fs::remove_file(&reference_path);
             } else {
-                std::fs::write(&reference_path, &actual).unwrap();
+                std::fs::write(&reference_path, &actual_normalized).unwrap();
             }
             return Ok(());
         }
@@ -52,7 +55,7 @@ impl Flag for GraphDiff {
             command: format!("`cargo cga test` of {}", test_path.display()),
             errors: vec![Error::OutputDiffers {
                 path: reference_path,
-                actual: actual.clone(),
+                actual: actual_normalized,
                 output: actual,
                 expected: reference,
                 bless_command: config.config.bless_command.clone(),
@@ -61,4 +64,9 @@ impl Flag for GraphDiff {
             stdout: output.stdout.clone(),
         })
     }
+}
+
+fn normalize(_config: &TestConfig, text: Vec<u8>) -> Vec<u8> {
+    // Graph backslash pattern as used for Windows.
+    text.replace("\\\\", "/")
 }
