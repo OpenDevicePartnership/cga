@@ -2,8 +2,9 @@ use ui_test::{CommandBuilder, Match};
 
 use std::env::{self};
 
-use crate::compile_test::TestContext;
+use crate::compile_test::graph_diff::GraphDiff;
 use crate::compile_test::status_emitter::WrappingStatusEmitter;
+use crate::compile_test::{TestContext, test_to_output_path};
 
 pub(crate) fn run(cx: &TestContext) {
     let mut config = cx.base_config("ui-cargo", false);
@@ -29,11 +30,13 @@ pub(crate) fn run(cx: &TestContext) {
         .set_file_name(if cfg!(windows) { "cargo-cga.exe" } else { "cargo-cga" });
     config.comment_defaults.base().custom.clear();
 
-    config
-        .comment_defaults
-        .base()
+    let comments = config.comment_defaults.base();
+
+    comments
         .normalize_stderr
         .push((Match::from(env::current_dir().unwrap().as_path()), b"$DIR".into()));
+
+    comments.add_custom("graph-diff", GraphDiff { bless: cx.args.bless });
 
     ui_test::run_tests_generic(
         vec![config],
@@ -43,11 +46,16 @@ pub(crate) fn run(cx: &TestContext) {
         },
         |config, file_contents| {
             let mut path = file_contents.span().file;
-            path.set_file_name("callgraph.dot");
+
+            let per_test_output_path = config.out_dir.join(path.parent().unwrap()); // This `out_dir` has not been adapted specifically for our test (yet).
+            let output_path = test_to_output_path(&per_test_output_path, &path, "callgraph");
+
+            std::fs::create_dir_all(&per_test_output_path).unwrap();
+
             config
                 .program
                 .args
-                .extend_from_slice(&["--output-path".into(), (&path).into()]);
+                .extend_from_slice(&["--output-path".into(), (&output_path).into()]);
 
             path.set_file_name("cga.toml");
             if std::fs::exists(&path).unwrap() {

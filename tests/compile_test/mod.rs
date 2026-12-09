@@ -10,6 +10,7 @@ use std::process::Command;
 
 use cga_data::cmd::{DriverInput, LintConfig};
 
+pub(crate) mod graph_diff;
 pub(crate) mod status_emitter;
 pub(crate) mod ui;
 pub(crate) mod ui_cargo;
@@ -174,4 +175,11 @@ fn get_rustc_sysroot() -> PathBuf {
     let sysroot_str = String::from_utf8(output.stdout).expect("Invalid UTF-8 output from rustc");
 
     PathBuf::from(sysroot_str.trim())
+}
+
+fn test_to_output_path(per_test_output_dir: impl AsRef<Path>, test_path: impl AsRef<Path>, extension: &str) -> PathBuf {
+    per_test_output_dir
+        .as_ref()
+        .join(test_path.as_ref().file_stem().unwrap())
+        .with_extension(extension)
 }
