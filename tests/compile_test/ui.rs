@@ -8,7 +8,7 @@ pub(crate) fn run(cx: &TestContext) {
         vec![config],
         ui_test::default_file_filter,
         ui_test::default_per_file_config,
-        Box::new(WrappingStatusEmitter::text_diff(cx.path_for_actual.clone())),
+        Box::new(WrappingStatusEmitter::text_diff(cx.into())),
     )
     .unwrap();
 }

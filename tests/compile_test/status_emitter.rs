@@ -1,23 +1,40 @@
-use std::path::PathBuf;
+use std::{path::PathBuf, sync::Arc};
 
 use ui_test::{
     Error,
     status_emitter::{StatusEmitter, Summary, TestStatus, Text},
 };
 
-/// A [StatusEmitter] wrapper that operates as the inner [StatusEmitter], with optional extra behaviour.
-pub(crate) struct WrappingStatusEmitter {
-    inner: Box<dyn StatusEmitter>,
+use crate::compile_test::TestContext;
+
+pub(crate) struct EmitterOptions {
     path_for_actual: Option<PathBuf>,
 }
 
+impl From<&TestContext> for EmitterOptions {
+    fn from(value: &TestContext) -> Self {
+        Self {
+            path_for_actual: value.path_for_actual.clone(),
+        }
+    }
+}
+
+/// A [StatusEmitter] wrapper that operates as the inner [StatusEmitter], with optional extra behaviour.
+pub(crate) struct WrappingStatusEmitter {
+    inner: Box<dyn StatusEmitter>,
+    options: Arc<EmitterOptions>,
+}
+
 impl WrappingStatusEmitter {
-    pub fn new(inner: Box<dyn StatusEmitter>, path_for_actual: Option<PathBuf>) -> Self {
-        Self { inner, path_for_actual }
+    pub fn new(inner: Box<dyn StatusEmitter>, options: EmitterOptions) -> Self {
+        Self {
+            inner,
+            options: Arc::new(options),
+        }
     }
 
-    pub fn text_diff(path_for_actual: Option<PathBuf>) -> Self {
-        Self::new(Box::new(Text::diff()), path_for_actual)
+    pub fn text_diff(options: EmitterOptions) -> Self {
+        Self::new(Box::new(Text::diff()), options)
     }
 }
 
@@ -36,21 +53,21 @@ impl StatusEmitter for WrappingStatusEmitter {
     ) -> Box<dyn Summary> {
         Box::new(WrappingSummary {
             inner: self.inner.finalize(failed, succeeded, ignored, filtered, aborted),
-            path_for_actual: self.path_for_actual.clone(),
+            options: self.options.clone(),
         })
     }
 }
 
 struct WrappingSummary {
     inner: Box<dyn Summary>,
-    path_for_actual: Option<PathBuf>,
+    options: Arc<EmitterOptions>,
 }
 
 impl Summary for WrappingSummary {
     fn test_failure(&mut self, status: &dyn TestStatus, errors: &Vec<Error>) {
         self.inner.test_failure(status, errors);
 
-        if let Some(path_for_actual) = &self.path_for_actual {
+        if let Some(path_for_actual) = &self.options.path_for_actual {
             for error in errors {
                 match error {
                     Error::OutputDiffers { path, actual, .. } => {

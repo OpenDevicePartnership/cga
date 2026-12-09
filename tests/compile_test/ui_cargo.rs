@@ -62,7 +62,7 @@ pub(crate) fn run(cx: &TestContext) {
                 config.target = Some(std::fs::read_to_string(path).unwrap());
             }
         },
-        Box::new(WrappingStatusEmitter::text_diff(cx.path_for_actual.clone())),
+        Box::new(WrappingStatusEmitter::text_diff(cx.into())),
     )
     .unwrap();
 }
