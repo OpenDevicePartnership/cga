@@ -22,6 +22,9 @@ pub(crate) struct TestContext {
     path_for_actual: Option<PathBuf>,
 }
 
+/// Env variable for outputting actual output files when test output differs from reference materials.
+const CGA_PATH_FOR_ACTUAL_STR: &str = "CGA_PATH_FOR_ACTUAL";
+
 impl TestContext {
     pub fn new() -> Self {
         let mut args = Args::test().unwrap();
@@ -29,7 +32,7 @@ impl TestContext {
 
         Self {
             args,
-            path_for_actual: var_os("CGA_PATH_FOR_ACTUAL").map(PathBuf::from),
+            path_for_actual: var_os(CGA_PATH_FOR_ACTUAL_STR).map(PathBuf::from),
         }
     }
 

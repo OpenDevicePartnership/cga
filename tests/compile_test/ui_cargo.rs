@@ -3,7 +3,7 @@ use ui_test::{CommandBuilder, Match};
 use std::env::{self};
 
 use crate::compile_test::graph_diff::GraphDiff;
-use crate::compile_test::status_emitter::WrappingStatusEmitter;
+use crate::compile_test::status_emitter::CgaEmitter;
 use crate::compile_test::{TestContext, test_to_output_path};
 
 pub(crate) fn run(cx: &TestContext) {
@@ -71,7 +71,7 @@ pub(crate) fn run(cx: &TestContext) {
                 config.target = Some(std::fs::read_to_string(path).unwrap());
             }
         },
-        Box::new(WrappingStatusEmitter::text_diff(cx.into())),
+        Box::new(CgaEmitter::new(cx.into())),
     )
     .unwrap();
 }

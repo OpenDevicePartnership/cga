@@ -1,4 +1,4 @@
-use crate::compile_test::{TestContext, status_emitter::WrappingStatusEmitter};
+use crate::compile_test::{TestContext, status_emitter::CgaEmitter};
 
 pub(crate) fn run(cx: &TestContext) {
     let mut config = cx.base_config("ui", true);
@@ -8,7 +8,7 @@ pub(crate) fn run(cx: &TestContext) {
         vec![config],
         ui_test::default_file_filter,
         ui_test::default_per_file_config,
-        Box::new(WrappingStatusEmitter::text_diff(cx.into())),
+        Box::new(CgaEmitter::new(cx.into())),
     )
     .unwrap();
 }
