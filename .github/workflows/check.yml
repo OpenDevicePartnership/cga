@@ -33,7 +33,9 @@ jobs:
         cargo build --locked
         cargo build --locked --tests
     - name: Clippy
-      run: cargo clippy --locked
+      run: |
+        cargo clippy --locked
+        cargo clippy --locked --tests
     - name: Test
       env:
         CGA_PATH_FOR_ACTUAL: artifacts/actual
