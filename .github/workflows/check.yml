@@ -33,9 +33,21 @@ jobs:
         cargo build --locked
         cargo build --locked --tests
     - name: Clippy
-      run: cargo clippy --locked
+      run: |
+        cargo clippy --locked
+        cargo clippy --locked --tests
     - name: Test
+      env:
+        CGA_PATH_FOR_ACTUAL: artifacts/actual
       run: cargo test --locked
+    - name: Upload artifacts on failure
+      if: failure()
+      uses: actions/upload-artifact@v7
+      with:
+        name: check-${{ github.run_id }}-${{ matrix.os }}-${{ github.run_attempt }}
+        path: artifacts/actual
+        if-no-files-found: warn
+        retention-days: 7
 
   deny:
     # cargo-deny checks licenses, advisories, sources, and bans for

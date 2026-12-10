@@ -1,8 +1,11 @@
 /target
+/artifacts
+
 main
 rustc-ice-*
 /tests/**/target
 callgraph.json
+callgraph.dot
 
 */Cargo.lock
 

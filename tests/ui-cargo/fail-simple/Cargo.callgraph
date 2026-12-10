@@ -1,0 +1,77 @@
+digraph {
+	graph [ splines=true overlap=false ]
+	0 [ label = "fail_simple::main" penwidth="3" ]
+	1 [ label = "fail_simple::test" ]
+	2 [ label = "std::mem::drop::<fail_simple::Foo>" ]
+	3 [ label = "fail_simple::bar" ]
+	4 [ label = "embassy_futures::block_on::<{async fn body of fail_simple::bar()}>" ]
+	5 [ label = "core::num::<impl u64>::strict_add" ]
+	6 [ label = "core::num::<impl u64>::overflowing_add" ]
+	7 [ label = "core::num::imp::overflow_panic::add" ]
+	8 [ label = "std::fmt::Arguments::<'_>::from_str" ]
+	9 [ label = "core::panicking::panic_fmt" ]
+	10 [ label = "core::str::<impl str>::as_ptr" ]
+	11 [ label = "core::str::<impl str>::len" ]
+	12 [ label = "core::str::<impl str>::as_bytes" ]
+	13 [ label = "std::panic::Location::<'_>::caller" ]
+	14 [ label = "core::panic::PanicInfo::<'_>::new" ]
+	15 [ label = "core::panicking::panic_fmt::panic_impl" ]
+	16 [ label = "std::intrinsics::caller_location - intrinsic" ]
+	17 [ label = "std::ptr::drop_glue::<fail_simple::Foo> - shim(Some(fail_simple::Foo))" ]
+	18 [ label = "<fail_simple::Foo as std::ops::Drop>::drop" ]
+	19 [ label = "std::pin::Pin::<&mut {async fn body of fail_simple::bar()}>::new_unchecked" ]
+	20 [ label = "std::ptr::drop_glue::<{async fn body of fail_simple::bar()}> - shim(Some({async fn body of fail_simp..." ]
+	21 [ label = "std::ptr::null::<()>" ]
+	22 [ label = "std::task::RawWaker::new" ]
+	23 [ label = "std::task::Waker::from_raw" ]
+	24 [ label = "std::task::Context::<'_>::from_waker" ]
+	25 [ label = "std::ptr::drop_glue::<std::task::Waker> - shim(Some(std::task::Waker))" ]
+	26 [ label = "std::pin::Pin::<&mut {async fn body of fail_simple::bar()}>::as_mut" ]
+	27 [ label = "fail_simple::bar::{closure#0}" ]
+	28 [ label = "std::ptr::without_provenance::<()>" ]
+	29 [ label = "std::ptr::from_raw_parts::<(), ()>" ]
+	30 [ label = "std::ptr::without_provenance_mut::<()>" ]
+	31 [ label = "std::task::ContextBuilder::<'_>::from_waker" ]
+	32 [ label = "std::task::ContextBuilder::<'_>::build" ]
+	33 [ label = "<std::task::Waker as std::ops::Drop>::drop" ]
+	34 [ label = "<&mut {async fn body of fail_simple::bar()} as std::ops::DerefMut>::deref_mut" ]
+	0 -> 1
+	0 -> 2
+	0 -> 3
+	0 -> 4
+	1 -> 5
+	2 -> 17
+	4 -> 19
+	4 -> 20
+	4 -> 21
+	4 -> 22
+	4 -> 23
+	4 -> 24
+	4 -> 25
+	4 -> 26
+	4 -> 27
+	5 -> 6
+	5 -> 7
+	7 -> 8
+	7 -> 9
+	8 -> 10
+	8 -> 11
+	8 -> assert
+	9 -> 13
+	9 -> 14
+	9 -> 15
+	11 -> 12
+	13 -> 16
+	17 -> 18
+	18 -> 8
+	18 -> 9
+	21 -> 28
+	21 -> 29
+	24 -> 31
+	24 -> 32
+	25 -> 33
+	26 -> 34
+	26 -> 19
+	27 -> async_panic
+	28 -> 30
+}

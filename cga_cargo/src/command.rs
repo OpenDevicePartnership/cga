@@ -5,6 +5,7 @@ use cga_data::{
 };
 use lazy_regex::Regex;
 use std::{
+    collections::BTreeSet,
     env,
     fs::File,
     io::{BufRead, BufReader, BufWriter},
@@ -126,7 +127,7 @@ pub fn exec(opts: Opts) -> ExitStatus {
                 prepare_cargo(&input, cargo),
                 Some(ExtractInstructions {
                     output_path,
-                    output_format: OutputFormat::Json,
+                    output_format: OutputFormat::Dot,
                 }),
             )
         }
@@ -143,13 +144,13 @@ pub fn exec(opts: Opts) -> ExitStatus {
         let mut child = cmd.spawn().unwrap();
         let reader = BufReader::new(child.stderr.as_mut().unwrap());
 
-        let mut emissions = vec![];
+        let mut emissions = BTreeSet::new();
 
         let lines = reader.lines();
         for line in lines {
             let line = line.unwrap();
             if let Some((_, suffix)) = line.split_once("cga-emit:") {
-                emissions.push(suffix.to_owned());
+                emissions.insert(suffix.to_owned());
             } else {
                 // Pass the line through our parent process.
                 eprintln!("{line}");

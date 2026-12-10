@@ -160,9 +160,12 @@ checksum = "9330f8b2ff13f34540b44e946ef35111825727b38d33286ef986142615121801"
 name = "cga"
 version = "0.1.0"
 dependencies = [
+ "annotate-snippets",
+ "bstr",
  "cga_analysis",
  "cga_cargo",
  "cga_data",
+ "colored",
  "serde_json",
  "ui_test",
 ]

@@ -9,7 +9,8 @@ SPDX-License-Identifier = "MIT"
 [[annotations]]
 path = [
     "cga_analysis/src/monomorphize.rs",
-    "tests/compile-test.rs"
+    "tests/compile-test.rs",
+    "tests/compile_test",
 ]
 precedence = "override"
 SPDX-FileCopyrightText = [

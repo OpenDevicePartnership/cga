@@ -10,6 +10,7 @@ extern crate rustc_monomorphize;
 extern crate rustc_session;
 extern crate rustc_span;
 
+use std::io::BufWriter;
 use std::process::ExitCode;
 use std::{env, fs::File};
 
@@ -48,7 +49,7 @@ fn cga_pass<'tcx>(
             let filename = tcx.output_filenames(()).with_extension("callgraph.json");
 
             let callgraph = callgraph.export(tcx);
-            serde_json::to_writer_pretty(File::create(&filename).unwrap(), &callgraph).unwrap();
+            serde_json::to_writer_pretty(BufWriter::new(File::create(&filename).unwrap()), &callgraph).unwrap();
 
             eprintln!("cga-emit:{}", filename.display());
 
